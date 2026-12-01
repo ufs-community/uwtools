@@ -355,7 +355,7 @@ The ``rocoto:`` Key
    rocoto:
      attrs:
        corethrottle: 100
-       cyclelifespan: "0:01:00:00"
+       cyclelifespan: "3:00:00:00"
        cyclethrottle: 2
        realtime: true # required
        scheduler: slurm # required
@@ -363,7 +363,7 @@ The ``rocoto:`` Key
 
 .. code-block:: xml
 
-   <workflow corethrottle="100" cyclelifespan="0:01:00:00" cyclethrottle="2" realtime="true" scheduler="slurm" taskthrottle="20">
+   <workflow corethrottle="100" cyclelifespan="3:00:00:00" cyclethrottle="2" realtime="true" scheduler="slurm" taskthrottle="20">
      ...
    </workflow>
 

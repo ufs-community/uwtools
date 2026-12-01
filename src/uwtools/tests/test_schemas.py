@@ -3099,7 +3099,7 @@ def test_schema_rocoto_workflow_attrs():
         assert "-1 is less than the minimum of 0" in errors(with_set(config, -1, key))
         assert "'foo' is not of type 'integer'" in errors(with_set(config, "foo", key))
     # The "cyclelifespan" attribute must be a non-negative time:
-    for val in [3600, "01:00:00", "0:01:00:00"]:
+    for val in [259200, "72:00:00", "3:00:00:00"]:
         assert not errors(with_set(config, val, "cyclelifespan"))
     for val in [-1, "-01:00:00", "foo"]:
         assert "is not valid" in errors(with_set(config, val, "cyclelifespan"))

@@ -121,7 +121,7 @@ def test_rocoto_realize__full_featured(tmp_path):
         "rocoto": {
             "attrs": {
                 "corethrottle": 3,
-                "cyclelifespan": "0:01:00:00",
+                "cyclelifespan": "3:00:00:00",
                 "realtime": False,
                 "scheduler": "slurm",
             },
