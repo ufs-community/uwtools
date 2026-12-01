@@ -498,6 +498,11 @@ The following UW YAML keys take integer, string, or ``cyclestr:`` values.
    stderr:
    stdout:
 
+The ``dependency:`` Key
+^^^^^^^^^^^^^^^^^^^^^^^
+
+The ``dependency:`` key supports various child options that define task readiness. They may be categorized as boolean operators, comparison operators, and dependencies. Please see the :rocoto:`Rocoto documentation<>` for specifics on how to use any of these dependencies.
+
 The ``rewind:`` Key
 ^^^^^^^^^^^^^^^^^^^
 
@@ -516,11 +521,6 @@ The optional ``rewind:`` key defines one or more actions to be executed when the
    <rewind>
      <sh shell="/bin/bash" name="cleanup">rm -f /path/to/output/file</sh>
    </rewind>
-
-The ``dependency:`` Key
-^^^^^^^^^^^^^^^^^^^^^^^
-
-The ``dependency:`` key supports various child options that define task readiness. They may be categorized as boolean operators, comparison operators, and dependencies. Please see the :rocoto:`Rocoto documentation<>` for specifics on how to use any of these dependencies.
 
 Boolean Operator Keys
 ^^^^^^^^^^^^^^^^^^^^^
