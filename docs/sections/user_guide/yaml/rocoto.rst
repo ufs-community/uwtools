@@ -198,7 +198,7 @@ The name of the task can be any string accepted by Rocoto as a task name (includ
      <value>siri</value>
    </envar>
 
-A variable with a ``null`` value (e.g. ``person:`` or ``person: null``) is rendered without a ``<value>`` tag:
+A variable with a ``null`` value (e.g. ``person:`` or ``person: null``) is rendered without a ``<value>`` tag, creating an environment variable that is defined but that has an empty value:
 
 .. code-block:: xml
 
