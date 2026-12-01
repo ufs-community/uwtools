@@ -57,8 +57,12 @@
       "type": "object"
     },
     "dependency": {
-      "additionalProperties": false,
+      "$ref": "#/$defs/dependencyOperands",
       "minProperties": 1,
+      "type": "object",
+      "unevaluatedProperties": false
+    },
+    "dependencyOperands": {
       "patternProperties": {
         "^(and|or|not|nand|nor|xor)(_.*)?$": {
           "$ref": "#/$defs/dependency"
@@ -79,13 +83,28 @@
           ],
           "type": "object"
         },
+        "^bool(_.*)?$": {
+          "type": "boolean"
+        },
         "^cycleexistdep(_.*)?$": {
           "additionalProperties": false,
           "properties": {
-            "cycle_offset": {
-              "$ref": "#/$defs/time"
+            "attrs": {
+              "additionalProperties": false,
+              "properties": {
+                "cycle_offset": {
+                  "$ref": "#/$defs/time"
+                }
+              },
+              "required": [
+                "cycle_offset"
+              ],
+              "type": "object"
             }
           },
+          "required": [
+            "attrs"
+          ],
           "type": "object"
         },
         "^datadep(_.*)?$": {
@@ -146,42 +165,36 @@
           },
           "type": "object"
         },
+        "^rb(_.*)?$": {
+          "$ref": "#/$defs/rb"
+        },
         "^sh(_.*)?$": {
-          "additionalProperties": false,
+          "$ref": "#/$defs/sh"
+        },
+        "^some(_.*)?$": {
+          "$ref": "#/$defs/dependencyOperands",
+          "minProperties": 2,
           "properties": {
             "attrs": {
               "additionalProperties": false,
               "properties": {
-                "runopt": {
-                  "type": "string"
-                },
-                "shell": {
-                  "type": "string"
+                "threshold": {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
                 }
               },
+              "required": [
+                "threshold"
+              ],
               "type": "object"
-            },
-            "command": {
-              "$ref": "#/$defs/compoundTimeString"
             }
           },
           "required": [
-            "command"
+            "attrs"
           ],
-          "type": "object"
-        },
-        "^some(_.*)?$": {
-          "patternProperties": {
-            "^threshold(_.*)?$": {
-              "maximum": 1,
-              "minimum": 0,
-              "type": "number"
-            }
-          },
-          "properties": {
-            "$ref": "#/$defs/dependency"
-          },
-          "type": "array"
+          "type": "object",
+          "unevaluatedProperties": false
         },
         "^taskdep(_.*)?$": {
           "additionalProperties": false,
@@ -232,12 +245,11 @@
                 "task"
               ],
               "type": "object"
-            },
-            "required": [
-              "attrs"
-            ],
-            "type": "object"
+            }
           },
+          "required": [
+            "attrs"
+          ],
           "type": "object"
         },
         "^timedep(_.*)?$": {
@@ -248,8 +260,13 @@
     },
     "metatask": {
       "additionalProperties": false,
-      "maxProperties": 4,
-      "minProperties": 2,
+      "not": {
+        "propertyNames": {
+          "not": {
+            "pattern": "^(meta)?task_.+$"
+          }
+        }
+      },
       "patternProperties": {
         "^metatask_.+$": {
           "$ref": "#/$defs/metatask"
@@ -304,12 +321,35 @@
         }
       ]
     },
+    "rb": {
+      "additionalProperties": false,
+      "properties": {
+        "command": {
+          "$ref": "#/$defs/compoundTimeString"
+        }
+      },
+      "required": [
+        "command"
+      ],
+      "type": "object"
+    },
     "rocoto": {
       "additionalProperties": false,
       "properties": {
         "attrs": {
           "properties": {
+            "corethrottle": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "cyclelifespan": {
+              "$ref": "#/$defs/nonNegativeTime"
+            },
             "cyclethrottle": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "duthrottle": {
               "minimum": 0,
               "type": "integer"
             },
@@ -442,6 +482,30 @@
       ],
       "type": "object"
     },
+    "sh": {
+      "additionalProperties": false,
+      "properties": {
+        "attrs": {
+          "additionalProperties": false,
+          "properties": {
+            "runopt": {
+              "type": "string"
+            },
+            "shell": {
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "command": {
+          "$ref": "#/$defs/compoundTimeString"
+        }
+      },
+      "required": [
+        "command"
+      ],
+      "type": "object"
+    },
     "task": {
       "additionalProperties": false,
       "anyOf": [
@@ -563,6 +627,9 @@
             "string"
           ]
         },
+        "nodesize": {
+          "$ref": "#/$defs/compoundTimeString"
+        },
         "partition": {
           "type": "string"
         },
@@ -570,7 +637,17 @@
           "type": "string"
         },
         "rewind": {
-          "type": "string"
+          "additionalProperties": false,
+          "minProperties": 1,
+          "patternProperties": {
+            "^rb(_.*)?$": {
+              "$ref": "#/$defs/rb"
+            },
+            "^sh(_.*)?$": {
+              "$ref": "#/$defs/sh"
+            }
+          },
+          "type": "object"
         },
         "shared": {
           "type": "string"

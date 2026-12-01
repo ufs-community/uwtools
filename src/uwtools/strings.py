@@ -80,11 +80,13 @@ class _ROCOTO(_ValsMatchKeys):
     active: str = _
     and_: str = "and"
     attrs: str = _
+    bool_: str = "bool"
     command: str = _
     cores: str = _
     cycle: str = _
     cycledef: str = _
     cycledefs: str = _
+    cycleexistdep: str = _
     cyclestr: str = _
     datadep: str = _
     deadline: str = _
@@ -93,6 +95,7 @@ class _ROCOTO(_ValsMatchKeys):
     envar: str = _
     envars: str = _
     exclusive: str = _
+    false: str = _
     hangdependency: str = _
     inactive: str = _
     jobname: str = _
@@ -111,10 +114,12 @@ class _ROCOTO(_ValsMatchKeys):
     or_: str = "or"
     partition: str = _
     queue: str = _
+    rb: str = _
     rewind: str = _
     rocoto: str = _
     sh: str = _
     shared: str = _
+    some: str = _
     spec: str = _
     stderr: str = _
     stdout: str = _
@@ -127,6 +132,7 @@ class _ROCOTO(_ValsMatchKeys):
     tasks: str = _
     taskvalid: str = _
     timedep: str = _
+    true: str = _
     value: str = _
     var: str = _
     walltime: str = _

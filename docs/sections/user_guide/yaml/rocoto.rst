@@ -198,6 +198,14 @@ The name of the task can be any string accepted by Rocoto as a task name (includ
      <value>siri</value>
    </envar>
 
+A variable with a ``null`` value (e.g. ``person:`` or ``person: null``) is rendered without a ``<value>`` tag:
+
+.. code-block:: xml
+
+   <envar>
+     <name>person</name>
+   </envar>
+
 ``dependency:`` and ``hangdependency`` -- [Optional] Any number of dependencies accepted by Rocoto. This section is described in more detail below.
 
 The other keys not specifically mentioned here follow the same conventions as described in the :rocoto:`Rocoto<>` documentation.
@@ -346,14 +354,17 @@ The ``rocoto:`` Key
 
    rocoto:
      attrs:
+       corethrottle: 100
+       cyclelifespan: "0:01:00:00"
        cyclethrottle: 2
+       duthrottle: 3
        realtime: true # required
        scheduler: slurm # required
        taskthrottle: 20
 
 .. code-block:: xml
 
-   <workflow cyclethrottle="2" realtime="true" scheduler="slurm" taskthrottle="20">
+   <workflow corethrottle="100" cyclelifespan="0:01:00:00" cyclethrottle="2" duthrottle="3" realtime="true" scheduler="slurm" taskthrottle="20">
      ...
    </workflow>
 
@@ -472,7 +483,6 @@ The following keys take strings values. Please see the :rocoto:`Rocoto documenta
    nodes:
    partition:
    queue:
-   rewind:
    shared:
    stderr:
    stdout:
@@ -486,8 +496,28 @@ The following UW YAML keys take integer, string, or ``cyclestr:`` values.
    jobname:
    join:
    native:
+   nodesize:
    stderr:
    stdout:
+
+The ``rewind:`` Key
+^^^^^^^^^^^^^^^^^^^
+
+The optional ``rewind:`` key defines one or more actions to be executed when the task is rewound via ``rocotorewind``. It accepts one or more ``sh:`` and/or ``rb:`` entries, with the same syntax as the ``sh:`` and ``rb:`` dependencies described below. Each key may be suffixed with an underscore and a name, which is used as the value of the element's ``name`` attribute.
+
+.. code-block:: yaml
+
+   rewind:
+     sh_cleanup:
+       attrs:
+         shell: /bin/bash
+       command: rm -f /path/to/output/file
+
+.. code-block:: xml
+
+   <rewind>
+     <sh shell="/bin/bash" name="cleanup">rm -f /path/to/output/file</sh>
+   </rewind>
 
 The ``dependency:`` Key
 ^^^^^^^^^^^^^^^^^^^^^^^
@@ -525,6 +555,29 @@ Boolean operator keys operate on **one or more additional dependency entries** f
        <datadep>/some/path/to/foo.txt</datadep>
        <taskdep task="foo"/>
      </or>
+   </dependency>
+
+The ``some:`` key additionally requires a ``threshold`` attribute, between 0 and 1, specified in an ``attrs:`` block alongside its child dependencies:
+
+.. code-block:: yaml
+
+   some:
+     attrs:
+       threshold: 0.5
+     taskdep_foo:
+       attrs:
+         task: foo
+     taskdep_bar:
+       attrs:
+         task: bar
+
+.. code-block:: xml
+
+   <dependency>
+     <some threshold="0.5">
+       <taskdep task="foo"/>
+       <taskdep task="bar"/>
+     </some>
    </dependency>
 
 Comparison Dependencies
@@ -570,7 +623,7 @@ Dependency Keys
 
   .. code-block:: yaml
 
-     validtask:
+     taskvalid:
        attrs:
          task: bar
 
@@ -647,6 +700,56 @@ Dependency Keys
   * The ``command:`` key accepts a ``cyclestr:`` block.
   * The ``sh:`` key may be suffixed with an underscore and a name to provide a unique name for the dependency, e.g., ``sh_count_grib:`` would translate to XML tag ``<sh name="count_grib">``.
   * The optional attributes ``runopt`` and ``shell`` are accepted under an ``attrs:`` key. See the :rocoto:`Rocoto documentation<>` for details.
+
+* The ``rb:`` key defines a dependency on the result of evaluating Ruby code:
+
+  .. code-block:: yaml
+
+     rb:
+       command: File.exist?("/some/file")
+
+  .. code-block:: xml
+
+     <dependency>
+       <rb>File.exist?("/some/file")</rb>
+     </dependency>
+
+  * The ``command:`` key accepts a ``cyclestr:`` block.
+  * As with ``sh:``, the ``rb:`` key may be suffixed with an underscore and a name, e.g., ``rb_check:`` would translate to XML tag ``<rb name="check">``.
+
+* The ``cycleexistdep:`` key defines a dependency on the existence of a cycle at the given offset from the current cycle:
+
+  .. code-block:: yaml
+
+     not:
+       cycleexistdep:
+         attrs:
+           cycle_offset: "-06:00:00" # required
+
+  .. code-block:: xml
+
+     <dependency>
+       <not>
+         <cycleexistdep cycle_offset="-06:00:00"/>
+       </not>
+     </dependency>
+
+* The ``bool:`` key, which takes a YAML boolean value, defines a constant dependency that is always (``true``) or never (``false``) satisfied. This is useful as a switch to turn portions of a workflow on or off:
+
+  .. code-block:: yaml
+
+     and:
+       bool_a: true
+       bool_b: false
+
+  .. code-block:: xml
+
+     <dependency>
+       <and>
+         <true/>
+         <false/>
+       </and>
+     </dependency>
 
 The ``metatask:`` Key
 ---------------------

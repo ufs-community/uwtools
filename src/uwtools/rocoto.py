@@ -396,10 +396,8 @@ class _RocotoXML:
             ROCOTO.exclusive,
             ROCOTO.memory,
             ROCOTO.nodes,
-            ROCOTO.nodesize,
             ROCOTO.partition,
             ROCOTO.queue,
-            ROCOTO.rewind,
             ROCOTO.shared,
             ROCOTO.walltime,
         ):
@@ -411,6 +409,7 @@ class _RocotoXML:
             ROCOTO.jobname,
             ROCOTO.join,
             ROCOTO.native,
+            ROCOTO.nodesize,
             ROCOTO.stderr,
             ROCOTO.stdout,
         ):
@@ -422,6 +421,8 @@ class _RocotoXML:
             self._add_task_dependency(e, config[ROCOTO.dependency])
         if ROCOTO.hangdependency in config:
             self._add_task_hangdependency(e, config[ROCOTO.hangdependency])
+        if ROCOTO.rewind in config:
+            self._add_task_rewind(e, config[ROCOTO.rewind])
 
     def _add_task_dependency(self, e: _Element, config: dict) -> None:
         """
@@ -434,7 +435,7 @@ class _RocotoXML:
         for tag, subconfig in config.items():
             self._add_task_dependency_child(e, subconfig, tag)
 
-    def _add_task_dependency_child(self, e: _Element, config: dict, tag: str) -> None:
+    def _add_task_dependency_child(self, e: _Element, config: Any, tag: str) -> None:
         """
         Add an operator/operand element to parent element.
 
@@ -447,8 +448,16 @@ class _RocotoXML:
             e = SubElement(e, tag)
             for subtag, subconfig in config.items():
                 self._add_task_dependency_child(e, subconfig, subtag)
+        elif tag == ROCOTO.some:
+            self._add_task_dependency_some(e, config)
         elif tag in (ROCOTO.streq, ROCOTO.strneq):
             self._add_task_dependency_strequality(e, config, tag)
+        elif tag == ROCOTO.bool_:
+            self._add_task_dependency_bool(e, config)
+        elif tag == ROCOTO.cycleexistdep:
+            self._add_task_dependency_cycleexistdep(e, config)
+        elif tag == ROCOTO.rb:
+            self._add_task_dependency_rb(e, config, name)
         elif tag == ROCOTO.sh:
             self._add_task_dependency_sh(e, config, name)
         elif tag == ROCOTO.datadep:
@@ -464,6 +473,24 @@ class _RocotoXML:
         else:
             msg = "Unhandled dependency type %s" % tag
             raise UWConfigError(msg)
+
+    def _add_task_dependency_bool(self, e: _Element, config: bool) -> None:
+        """
+        Add a <true> or <false> element to the <dependency>.
+
+        :param e: The parent element to add the new element to.
+        :param config: The boolean value of the element.
+        """
+        SubElement(e, ROCOTO.true if config else ROCOTO.false)
+
+    def _add_task_dependency_cycleexistdep(self, e: _Element, config: dict) -> None:
+        """
+        Add a <cycleexistdep> element to the <dependency>.
+
+        :param e: The parent element to add the new element to.
+        :param config: Configuration data for this element.
+        """
+        self._set_attrs(SubElement(e, ROCOTO.cycleexistdep), config)
 
     def _add_task_dependency_datadep(self, e: _Element, config: dict) -> None:
         """
@@ -484,8 +511,23 @@ class _RocotoXML:
         """
         self._set_attrs(SubElement(e, ROCOTO.metataskdep), config)
 
+    def _add_task_dependency_rb(self, e: _Element, config: dict, name_attr: str) -> None:
+        """
+        Add an <rb> element to the parent element.
+
+        :param e: The parent element to add the new element to.
+        :param config: Configuration data for the tag.
+        :param name_attr: XML name attribute for element.
+        """
+        e = self._add_compound_time_string(e, config[ROCOTO.command], ROCOTO.rb)
+        config[ROCOTO.attrs] = config.get(ROCOTO.attrs, {})
+        config[ROCOTO.attrs][ROCOTO.name] = name_attr
+        self._set_attrs(e, config)
+
     def _add_task_dependency_sh(self, e: _Element, config: dict, name_attr: str) -> None:
         """
+        Add an <sh> element to the parent element.
+
         :param e: The parent element to add the new element to.
         :param config: Configuration data for the tag.
         :param name_attr: XML name attribute for element.
@@ -494,6 +536,19 @@ class _RocotoXML:
         config[ROCOTO.attrs] = config.get(ROCOTO.attrs, {})
         config[ROCOTO.attrs][ROCOTO.name] = name_attr
         self._set_attrs(e, config)
+
+    def _add_task_dependency_some(self, e: _Element, config: dict) -> None:
+        """
+        Add a <some> element to the parent element.
+
+        :param e: The parent element to add the new element to.
+        :param config: Configuration data for this element.
+        """
+        e = SubElement(e, ROCOTO.some)
+        self._set_attrs(e, config)
+        for subtag, subconfig in config.items():
+            if subtag != ROCOTO.attrs:
+                self._add_task_dependency_child(e, subconfig, subtag)
 
     def _add_task_dependency_strequality(self, e: _Element, config: dict, tag: str) -> None:
         """
@@ -532,17 +587,18 @@ class _RocotoXML:
         """
         self._add_compound_time_string(e, config, ROCOTO.timedep)
 
-    def _add_task_envar(self, e: _Element, name: str, value: str) -> None:
+    def _add_task_envar(self, e: _Element, name: str, value: Any) -> None:
         """
         Add a <envar> element to the <task>.
 
         :param e: The parent element to add the new element to.
-        :param config: Configuration data for this element.
+        :param name: The environment variable's name.
+        :param value: The environment variable's value (None => no <value> element).
         """
         e = SubElement(e, ROCOTO.envar)
         SubElement(e, ROCOTO.name).text = name
-
-        self._add_compound_time_string(e, value, ROCOTO.value)
+        if value is not None:
+            self._add_compound_time_string(e, value, ROCOTO.value)
 
     def _add_task_hangdependency(self, e: _Element, config: dict) -> None:
         """
@@ -554,6 +610,20 @@ class _RocotoXML:
         e = SubElement(e, ROCOTO.hangdependency)
         for tag, subconfig in config.items():
             self._add_task_dependency_child(e, subconfig, tag)
+
+    def _add_task_rewind(self, e: _Element, config: dict) -> None:
+        """
+        Add a <rewind> element to the <task>.
+
+        :param e: The parent element to add the new element to.
+        :param config: Configuration data for this element.
+        """
+        e = SubElement(e, ROCOTO.rewind)
+        for key, subconfig in config.items():
+            tag, name = self._tag_name(key)
+            {ROCOTO.rb: self._add_task_dependency_rb, ROCOTO.sh: self._add_task_dependency_sh}[
+                tag
+            ](e, subconfig, name)
 
     def _add_workflow(self, config: dict) -> None:
         """
