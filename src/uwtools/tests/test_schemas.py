@@ -3093,7 +3093,7 @@ def test_schema_rocoto_workflow_attrs():
     # Basic spec:
     assert not errors(config)
     # Throttles must be non-negative integers:
-    for key in ["corethrottle", "cyclethrottle", "duthrottle", "taskthrottle"]:
+    for key in ["corethrottle", "cyclethrottle", "taskthrottle"]:
         assert not errors(with_set(config, 0, key))
         assert not errors(with_set(config, 42, key))
         assert "-1 is less than the minimum of 0" in errors(with_set(config, -1, key))
@@ -3317,7 +3317,7 @@ def test_schema_rocoto_task_resources():
     for key in ["account", "exclusive", "memory", "partition", "queue", "shared"]:
         assert "None is not of type 'string'" in errors(with_set(config, None, key))
     # Some values can be compound time strings:
-    for key in ["command", "deadline", "jobname", "join", "native", "nodesize", "stderr", "stdout"]:
+    for key in ["command", "deadline", "jobname", "join", "native", "stderr", "stdout"]:
         assert "is not valid" in errors(with_set(config, None, key))
     # 'walltime' must be non-negative:
     assert "is not valid" in errors(with_set(config, "-01:00:00", "walltime"))

@@ -349,10 +349,6 @@
               "minimum": 0,
               "type": "integer"
             },
-            "duthrottle": {
-              "minimum": 0,
-              "type": "integer"
-            },
             "realtime": {
               "type": "boolean"
             },
@@ -626,9 +622,6 @@
           "type": [
             "string"
           ]
-        },
-        "nodesize": {
-          "$ref": "#/$defs/compoundTimeString"
         },
         "partition": {
           "type": "string"

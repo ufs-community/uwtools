@@ -108,7 +108,6 @@ class _ROCOTO(_ValsMatchKeys):
     nand: str = _
     native: str = _
     nodes: str = _
-    nodesize: str = _
     nor: str = _
     not_: str = "not"
     or_: str = "or"

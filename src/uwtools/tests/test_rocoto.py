@@ -122,7 +122,6 @@ def test_rocoto_realize__full_featured(tmp_path):
             "attrs": {
                 "corethrottle": 3,
                 "cyclelifespan": "0:01:00:00",
-                "duthrottle": 4,
                 "realtime": False,
                 "scheduler": "slurm",
             },
@@ -142,7 +141,6 @@ def test_rocoto_realize__full_featured(tmp_path):
                         }
                     },
                     "envars": {"FOO": None},
-                    "nodesize": 12,
                     "rewind": {"rb": {"command": "true"}, "sh_cleanup": {"command": "rm -f x"}},
                     "walltime": "00:01:00",
                 }
@@ -676,18 +674,6 @@ class TestRocotoXML:
         mocks["_add_task_rewind"].assert_called_once_with(
             task, {"sh": {"command": "rm -f /some/file"}}
         )
-
-    @mark.parametrize("nodesize", [12, {"cyclestr": {"value": "@H"}}])
-    def test_rocoto__RocotoXML__add_task__nodesize(self, instance, nodesize, root):
-        config = {"command": "c", "cores": 1, "nodesize": nodesize, "walltime": "00:00:01"}
-        errors = schema_validator("rocoto", "$defs", "task")
-        assert not errors(config)
-        instance._add_task(e=root, config=config, name_attr="foo")
-        e = root[0].xpath("nodesize")[0]
-        if isinstance(nodesize, dict):
-            assert e.xpath("cyclestr")[0].text == "@H"
-        else:
-            assert e.text == str(nodesize)
 
     @mark.parametrize("cores", [1, "1"])
     def test_rocoto__RocotoXML__add_task__cores_int_or_str(self, cores, instance, root):

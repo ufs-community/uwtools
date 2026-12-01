@@ -357,14 +357,13 @@ The ``rocoto:`` Key
        corethrottle: 100
        cyclelifespan: "0:01:00:00"
        cyclethrottle: 2
-       duthrottle: 3
        realtime: true # required
        scheduler: slurm # required
        taskthrottle: 20
 
 .. code-block:: xml
 
-   <workflow corethrottle="100" cyclelifespan="0:01:00:00" cyclethrottle="2" duthrottle="3" realtime="true" scheduler="slurm" taskthrottle="20">
+   <workflow corethrottle="100" cyclelifespan="0:01:00:00" cyclethrottle="2" realtime="true" scheduler="slurm" taskthrottle="20">
      ...
    </workflow>
 
@@ -496,7 +495,6 @@ The following UW YAML keys take integer, string, or ``cyclestr:`` values.
    jobname:
    join:
    native:
-   nodesize:
    stderr:
    stdout:
 

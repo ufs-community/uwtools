@@ -409,7 +409,6 @@ class _RocotoXML:
             ROCOTO.jobname,
             ROCOTO.join,
             ROCOTO.native,
-            ROCOTO.nodesize,
             ROCOTO.stderr,
             ROCOTO.stdout,
         ):
