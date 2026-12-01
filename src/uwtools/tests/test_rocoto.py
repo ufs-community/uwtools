@@ -673,7 +673,9 @@ class TestRocotoXML:
             task, {"taskdep": {"attrs": {"task": "task_foo"}}}
         )
         mocks["_add_task_envar"].assert_called_once_with(task, "A", "apple")
-        mocks["_add_task_rewind"].assert_called_once_with(task, {"sh": {"command": "rm -f /some/file"}})
+        mocks["_add_task_rewind"].assert_called_once_with(
+            task, {"sh": {"command": "rm -f /some/file"}}
+        )
 
     @mark.parametrize("nodesize", [12, {"cyclestr": {"value": "@H"}}])
     def test_rocoto__RocotoXML__add_task__nodesize(self, instance, nodesize, root):

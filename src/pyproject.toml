@@ -69,6 +69,7 @@ ignore = [
   "FBT003",  # boolean-positional-value-in-call
   "FLY002",  # static-join-to-f-string
   "N813",    # camelcase-imported-as-lowercase
+  "PLR0912", # too-many-branches
   "PLR0913", # too-many-arguments
   "PLR0917", # too-many-positional-arguments
   "PLR2004", # magic-value-comparison

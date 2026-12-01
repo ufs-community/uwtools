@@ -621,9 +621,9 @@ class _RocotoXML:
         e = SubElement(e, ROCOTO.rewind)
         for key, subconfig in config.items():
             tag, name = self._tag_name(key)
-            {ROCOTO.rb: self._add_task_dependency_rb, ROCOTO.sh: self._add_task_dependency_sh}[
-                tag
-            ](e, subconfig, name)
+            {ROCOTO.rb: self._add_task_dependency_rb, ROCOTO.sh: self._add_task_dependency_sh}[tag](
+                e, subconfig, name
+            )
 
     def _add_workflow(self, config: dict) -> None:
         """

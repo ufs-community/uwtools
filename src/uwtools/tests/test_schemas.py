@@ -2928,8 +2928,12 @@ def test_schema_rocoto_dependency_some():
     # The "threshold" attribute must be in [0, 1]:
     assert not errors({"some": with_set(config, 0, "attrs", "threshold")})
     assert not errors({"some": with_set(config, 1, "attrs", "threshold")})
-    assert "is greater than the maximum" in errors({"some": with_set(config, 2, "attrs", "threshold")})
-    assert "is less than the minimum" in errors({"some": with_set(config, -1, "attrs", "threshold")})
+    assert "is greater than the maximum" in errors(
+        {"some": with_set(config, 2, "attrs", "threshold")}
+    )
+    assert "is less than the minimum" in errors(
+        {"some": with_set(config, -1, "attrs", "threshold")}
+    )
     # At least one dependency is required:
     assert "does not have enough properties" in errors({"some": {"attrs": {"threshold": 0.5}}})
     # Unknown dependencies are not allowed:
@@ -2979,7 +2983,12 @@ def test_schema_rocoto_metatask_children():
     # Any number of tasks and metatasks is ok:
     assert not errors({**config, **{f"task_{n}": task for n in range(5)}})
     assert not errors(
-        {**config, "metatask_a": {"var": {"y": "3"}, "task_a": task}, "task_b": task, "task_c": task}
+        {
+            **config,
+            "metatask_a": {"var": {"y": "3"}, "task_a": task},
+            "task_b": task,
+            "task_c": task,
+        }
     )
     # At least one task or metatask is required:
     for invalid in [{"var": {"x": "1 2"}}, config]:
