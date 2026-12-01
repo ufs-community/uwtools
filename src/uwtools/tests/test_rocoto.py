@@ -681,7 +681,7 @@ class TestRocotoXML:
         config = {"command": "c", "cores": cores, "walltime": "00:00:01"}
         instance._add_task(e=root, config=config, name_attr="foo")
 
-    def test_rocoto__RocotoXML__add_task_dependency__and(self, instance, root):
+    def test_rocoto__RocotoXML__add_task_dependency__dispatch_and(self, instance, root):
         config = {"and": {"or_get_obs": {"taskdep": {"attrs": {"task": "foo"}}}}}
         errors = schema_validator("rocoto", "$defs", "dependency")
         assert not errors(config)
@@ -692,35 +692,18 @@ class TestRocotoXML:
         assert and_.tag == "and"
         assert and_.xpath("or[1]/taskdep")[0].get("task") == "foo"
 
-    @mark.parametrize(("value", "tag"), [(True, "true"), (False, "false")])
-    def test_rocoto__RocotoXML__add_task_dependency_bool(self, instance, root, tag, value):
-        errors = schema_validator("rocoto", "$defs", "dependency")
-        assert not errors({"bool": value})
-        instance._add_task_dependency_bool(e=root, config=value)
-        child = root[0]
-        assert child.tag == tag
-        assert len(child) == 0
-        assert child.text is None
-
     @mark.parametrize("key", ["bool", "bool_foo"])
     @mark.parametrize(("value", "tag"), [(True, "true"), (False, "false")])
-    def test_rocoto__RocotoXML__add_task_dependency__bool(self, instance, key, root, tag, value):
+    def test_rocoto__RocotoXML__add_task_dependency__dispatch_bool(
+        self, instance, key, root, tag, value
+    ):
         config = {key: value}
         errors = schema_validator("rocoto", "$defs", "dependency")
         assert not errors(config)
         instance._add_task_dependency(e=root, config=config)
         assert root[0][0].tag == tag
 
-    def test_rocoto__RocotoXML__add_task_dependency_cycleexistdep(self, instance, root):
-        config = {"attrs": {"cycle_offset": "-06:00:00"}}
-        errors = schema_validator("rocoto", "$defs", "dependency")
-        assert not errors({"cycleexistdep": config})
-        instance._add_task_dependency_cycleexistdep(e=root, config=config)
-        child = root[0]
-        assert child.tag == "cycleexistdep"
-        assert child.get("cycle_offset") == "-06:00:00"
-
-    def test_rocoto__RocotoXML__add_task_dependency__cycleexistdep(self, instance, root):
+    def test_rocoto__RocotoXML__add_task_dependency__dispatch_cycleexistdep(self, instance, root):
         config = {"not": {"cycleexistdep": {"attrs": {"cycle_offset": "-06:00:00"}}}}
         errors = schema_validator("rocoto", "$defs", "dependency")
         assert not errors(config)
@@ -731,7 +714,7 @@ class TestRocotoXML:
         "value",
         ["/some/file", {"cyclestr": {"value": "@Y@m@d@H", "attrs": {"offset": "06:00:00"}}}],
     )
-    def test_rocoto__RocotoXML__add_task_dependency_datadep(self, instance, root, value):
+    def test_rocoto__RocotoXML__add_task_dependency__dispatch_datadep(self, instance, root, value):
         age = "00:00:02:00"
         minsize = "1K"
         config = {"datadep": {"attrs": {"age": age, "minsize": minsize}, "value": value}}
@@ -746,17 +729,7 @@ class TestRocotoXML:
         assert child.get("minsize") == minsize
         assert child.text == value if isinstance(value, str) else value["cyclestr"]["value"]
 
-    def test_rocoto__RocotoXML__add_task_dependency__fail(self, instance, root):
-        config = {"unrecognized": "whatever"}
-        with raises(UWConfigError):
-            instance._add_task_dependency(e=root, config=config)
-
-    def test_rocoto__RocotoXML__add_task_dependency__fail_bad_operand(self, instance, root):
-        config = {"and": {"unrecognized": "whatever"}}
-        with raises(UWConfigError):
-            instance._add_task_dependency(e=root, config=config)
-
-    def test_rocoto__RocotoXML__add_task_dependency_metataskdep(self, instance, root):
+    def test_rocoto__RocotoXML__add_task_dependency__dispatch_metataskdep(self, instance, root):
         config = {"metataskdep": {"attrs": {"metatask": "foo"}}}
         errors = schema_validator("rocoto", "$defs", "dependency")
         assert not errors(config)
@@ -766,6 +739,124 @@ class TestRocotoXML:
         child = dependency[0]
         assert child.tag == "metataskdep"
         assert child.get("metatask") == "foo"
+
+    @mark.parametrize(("key", "name"), [("rb", ""), ("rb_foo", "foo")])
+    def test_rocoto__RocotoXML__add_task_dependency__dispatch_rb(self, instance, key, name, root):
+        config = {key: {"command": "true"}}
+        errors = schema_validator("rocoto", "$defs", "dependency")
+        assert not errors(config)
+        instance._add_task_dependency(e=root, config=config)
+        rb = root[0][0]
+        assert rb.tag == "rb"
+        assert rb.get("name") == name
+        assert rb.text == "true"
+
+    def test_rocoto__RocotoXML__add_task_dependency__dispatch_sh_no_attrs(self, instance, root):
+        config = {"sh_foo": {"command": "ls"}}
+        errors = schema_validator("rocoto", "$defs", "dependency")
+        assert not errors(config)
+        instance._add_task_dependency(e=root, config=config)
+        dependency = root[0]
+        assert dependency.tag == "dependency"
+        sh = dependency[0]
+        assert sh.tag == "sh"
+        assert sh.get("name") == "foo"
+        assert sh.text == "ls"
+
+    def test_rocoto__RocotoXML__add_task_dependency__dispatch_sh_with_attrs(self, instance, root):
+        config = {"sh_foo": {"attrs": {"runopt": "-c", "shell": "/bin/bash"}, "command": "ls"}}
+        errors = schema_validator("rocoto", "$defs", "dependency")
+        assert not errors(config)
+        instance._add_task_dependency(e=root, config=config)
+        dependency = root[0]
+        assert dependency.tag == "dependency"
+        sh = dependency[0]
+        assert sh.tag == "sh"
+        assert sh.get("name") == "foo"
+        assert sh.get("runopt") == "-c"
+        assert sh.get("shell") == "/bin/bash"
+        assert sh.text == "ls"
+
+    def test_rocoto__RocotoXML__add_task_dependency__dispatch_some(self, instance, root):
+        config = {
+            "some": {
+                "attrs": {"threshold": 0.5},
+                "taskdep_a": {"attrs": {"task": "a"}},
+                "taskdep_b": {"attrs": {"task": "b"}},
+            }
+        }
+        errors = schema_validator("rocoto", "$defs", "dependency")
+        assert not errors(config)
+        instance._add_task_dependency(e=root, config=config)
+        some = root[0][0]
+        assert some.tag == "some"
+        assert [x.get("task") for x in some.xpath("taskdep")] == ["a", "b"]
+
+    def test_rocoto__RocotoXML__add_task_dependency__dispatch_streq(self, instance, root):
+        config = {"streq": {"left": "&RUN_GSI;", "right": "YES"}}
+        errors = schema_validator("rocoto", "$defs", "dependency")
+        assert not errors(config)
+        instance._add_task_dependency(e=root, config=config)
+        dependency = root[0]
+        assert dependency.tag == "dependency"
+        streq = dependency[0]
+        assert streq.tag == "streq"
+        assert streq[0].text == "&RUN_GSI;"
+        assert streq[1].text == "YES"
+
+    def test_rocoto__RocotoXML__add_task_dependency__dispatch_taskdep(self, instance, root):
+        config = {"taskdep": {"attrs": {"task": "foo"}}}
+        errors = schema_validator("rocoto", "$defs", "dependency")
+        assert not errors(config)
+        instance._add_task_dependency(e=root, config=config)
+        dependency = root[0]
+        assert dependency.tag == "dependency"
+        child = dependency[0]
+        assert child.tag == "taskdep"
+        assert child.get("task") == "foo"
+
+    def test_rocoto__RocotoXML__add_task_dependency__dispatch_taskvalid(self, instance, root):
+        config = {"taskvalid": {"attrs": {"task": "foo"}}}
+        errors = schema_validator("rocoto", "$defs", "dependency")
+        assert not errors(config)
+        instance._add_task_dependency(e=root, config=config)
+        dependency = root[0]
+        assert dependency.tag == "dependency"
+        taskvalid = dependency[0]
+        assert taskvalid.tag == "taskvalid"
+        assert taskvalid.get("task") == "foo"
+
+    @mark.parametrize(
+        "value",
+        [
+            "202301031200",
+            202301031200,
+            {"cyclestr": {"value": "@Y@m@d@H", "attrs": {"offset": "06:00:00"}}},
+        ],
+    )
+    def test_rocoto__RocotoXML__add_task_dependency__dispatch_timedep(self, instance, root, value):
+        config = {"timedep": value}
+        errors = schema_validator("rocoto", "$defs", "dependency")
+        assert not errors(config)
+        instance._add_task_dependency(e=root, config=config)
+        dependency = root[0]
+        assert dependency.tag == "dependency"
+        child = dependency[0]
+        assert child.tag == "timedep"
+        if isinstance(value, dict):
+            assert child.xpath("cyclestr")[0].text == value["cyclestr"]["value"]
+        else:
+            assert child.text == str(value)
+
+    def test_rocoto__RocotoXML__add_task_dependency__fail(self, instance, root):
+        config = {"unrecognized": "whatever"}
+        with raises(UWConfigError):
+            instance._add_task_dependency(e=root, config=config)
+
+    def test_rocoto__RocotoXML__add_task_dependency__fail_bad_operand(self, instance, root):
+        config = {"and": {"unrecognized": "whatever"}}
+        with raises(UWConfigError):
+            instance._add_task_dependency(e=root, config=config)
 
     @mark.parametrize(
         "tag_config",
@@ -799,9 +890,7 @@ class TestRocotoXML:
         assert e.tag == "taskdep"
         assert e.get("task") == taskname
 
-    def test_rocoto__RocotoXML__add_task__dependency__operator_timedep_operand(
-        self, instance, root
-    ):
+    def test_rocoto__RocotoXML__add_task_dependency__operator_timedep_operand(self, instance, root):
         value = 20230103120000
         config = value
         errors = schema_validator("rocoto", "$defs", "compoundTimeString")
@@ -811,42 +900,24 @@ class TestRocotoXML:
         assert e.tag == "timedep"
         assert e.text == str(value)
 
-    def test_rocoto__RocotoXML__add_task__dependency_sh__no_attrs(self, instance, root):
-        config = {"sh_foo": {"command": "ls"}}
+    @mark.parametrize(("value", "tag"), [(True, "true"), (False, "false")])
+    def test_rocoto__RocotoXML__add_task_dependency_bool(self, instance, root, tag, value):
         errors = schema_validator("rocoto", "$defs", "dependency")
-        assert not errors(config)
-        instance._add_task_dependency(e=root, config=config)
-        dependency = root[0]
-        assert dependency.tag == "dependency"
-        sh = dependency[0]
-        assert sh.tag == "sh"
-        assert sh.get("name") == "foo"
-        assert sh.text == "ls"
+        assert not errors({"bool": value})
+        instance._add_task_dependency_bool(e=root, config=value)
+        child = root[0]
+        assert child.tag == tag
+        assert len(child) == 0
+        assert child.text is None
 
-    def test_rocoto__RocotoXML__add_task_dependency_sh__with_attrs(self, instance, root):
-        config = {"sh_foo": {"attrs": {"runopt": "-c", "shell": "/bin/bash"}, "command": "ls"}}
+    def test_rocoto__RocotoXML__add_task_dependency_cycleexistdep(self, instance, root):
+        config = {"attrs": {"cycle_offset": "-06:00:00"}}
         errors = schema_validator("rocoto", "$defs", "dependency")
-        assert not errors(config)
-        instance._add_task_dependency(e=root, config=config)
-        dependency = root[0]
-        assert dependency.tag == "dependency"
-        sh = dependency[0]
-        assert sh.tag == "sh"
-        assert sh.get("name") == "foo"
-        assert sh.get("runopt") == "-c"
-        assert sh.get("shell") == "/bin/bash"
-        assert sh.text == "ls"
-
-    @mark.parametrize(("key", "name"), [("rb", ""), ("rb_foo", "foo")])
-    def test_rocoto__RocotoXML__add_task_dependency__rb(self, instance, key, name, root):
-        config = {key: {"command": "true"}}
-        errors = schema_validator("rocoto", "$defs", "dependency")
-        assert not errors(config)
-        instance._add_task_dependency(e=root, config=config)
-        rb = root[0][0]
-        assert rb.tag == "rb"
-        assert rb.get("name") == name
-        assert rb.text == "true"
+        assert not errors({"cycleexistdep": config})
+        instance._add_task_dependency_cycleexistdep(e=root, config=config)
+        child = root[0]
+        assert child.tag == "cycleexistdep"
+        assert child.get("cycle_offset") == "-06:00:00"
 
     @mark.parametrize("command", ["true", {"cyclestr": {"value": "@Y > 2000"}}])
     def test_rocoto__RocotoXML__add_task_dependency_rb(self, command, instance, root):
@@ -873,21 +944,6 @@ class TestRocotoXML:
         assert sh.get("shell") == "/bin/bash"
         assert sh.text == "ls"
 
-    def test_rocoto__RocotoXML__add_task_dependency__some(self, instance, root):
-        config = {
-            "some": {
-                "attrs": {"threshold": 0.5},
-                "taskdep_a": {"attrs": {"task": "a"}},
-                "taskdep_b": {"attrs": {"task": "b"}},
-            }
-        }
-        errors = schema_validator("rocoto", "$defs", "dependency")
-        assert not errors(config)
-        instance._add_task_dependency(e=root, config=config)
-        some = root[0][0]
-        assert some.tag == "some"
-        assert [x.get("task") for x in some.xpath("taskdep")] == ["a", "b"]
-
     def test_rocoto__RocotoXML__add_task_dependency_some(self, instance, root):
         config = {"attrs": {"threshold": 0.5}, "taskdep": {"attrs": {"task": "a"}}, "bool": True}
         errors = schema_validator("rocoto", "$defs", "dependency")
@@ -898,18 +954,6 @@ class TestRocotoXML:
         assert some.get("threshold") == "0.5"
         assert [x.tag for x in some] == ["taskdep", "true"]
         assert some[0].get("task") == "a"
-
-    def test_rocoto__RocotoXML__add_task_dependency__streq(self, instance, root):
-        config = {"streq": {"left": "&RUN_GSI;", "right": "YES"}}
-        errors = schema_validator("rocoto", "$defs", "dependency")
-        assert not errors(config)
-        instance._add_task_dependency(e=root, config=config)
-        dependency = root[0]
-        assert dependency.tag == "dependency"
-        streq = dependency[0]
-        assert streq.tag == "streq"
-        assert streq[0].text == "&RUN_GSI;"
-        assert streq[1].text == "YES"
 
     @mark.parametrize(
         "config",
@@ -927,50 +971,6 @@ class TestRocotoXML:
         assert tag == element.tag
         for idx, val in enumerate(config.values()):
             assert element[idx].text == val
-
-    def test_rocoto__RocotoXML__add_task_dependency_taskdep(self, instance, root):
-        config = {"taskdep": {"attrs": {"task": "foo"}}}
-        errors = schema_validator("rocoto", "$defs", "dependency")
-        assert not errors(config)
-        instance._add_task_dependency(e=root, config=config)
-        dependency = root[0]
-        assert dependency.tag == "dependency"
-        child = dependency[0]
-        assert child.tag == "taskdep"
-        assert child.get("task") == "foo"
-
-    def test_rocoto__RocotoXML__add_task_dependency_taskvalid(self, instance, root):
-        config = {"taskvalid": {"attrs": {"task": "foo"}}}
-        errors = schema_validator("rocoto", "$defs", "dependency")
-        assert not errors(config)
-        instance._add_task_dependency(e=root, config=config)
-        dependency = root[0]
-        assert dependency.tag == "dependency"
-        taskvalid = dependency[0]
-        assert taskvalid.tag == "taskvalid"
-        assert taskvalid.get("task") == "foo"
-
-    @mark.parametrize(
-        "value",
-        [
-            "202301031200",
-            202301031200,
-            {"cyclestr": {"value": "@Y@m@d@H", "attrs": {"offset": "06:00:00"}}},
-        ],
-    )
-    def test_rocoto__RocotoXML__add_task_dependency_timedep(self, instance, root, value):
-        config = {"timedep": value}
-        errors = schema_validator("rocoto", "$defs", "dependency")
-        assert not errors(config)
-        instance._add_task_dependency(e=root, config=config)
-        dependency = root[0]
-        assert dependency.tag == "dependency"
-        child = dependency[0]
-        assert child.tag == "timedep"
-        if isinstance(value, dict):
-            assert child.xpath("cyclestr")[0].text == value["cyclestr"]["value"]
-        else:
-            assert child.text == str(value)
 
     def test_rocoto__RocotoXML__add_task_envar(self, instance, root):
         instance._add_task_envar(root, "foo", "bar")
