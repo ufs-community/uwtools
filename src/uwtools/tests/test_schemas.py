@@ -3263,7 +3263,9 @@ def test_schema_rocoto_task_rewind():
     # At least one entry is required:
     assert "should be non-empty" in errors({})
     # Other entries are not allowed:
-    assert "'taskdep' was unexpected" in errors({"taskdep": {"attrs": {"task": "foo"}}})
+    assert "'taskdep' does not match any of the regexes" in errors(
+        {"taskdep": {"attrs": {"task": "foo"}}}
+    )
     # A string is not allowed:
     assert "is not of type 'object'" in errors("rm -f /some/file")
 
