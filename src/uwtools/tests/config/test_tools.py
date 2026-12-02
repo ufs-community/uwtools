@@ -806,6 +806,48 @@ def test_config_tools_realize__extend_inappropriate_value(tmp_path, val):
     assert str(e.value).startswith("At x, found no sequence to extend")
 
 
+@mark.parametrize(
+    ("config", "update", "expected"),
+    [
+        ({"a": {"b": 1, "c": 2}}, "a: {c: 3, d: 4}", {"a": {"b": 1, "c": 3, "d": 4}}),
+        ({"a": {"b": 1, "c": 2}}, "a: !replace {c: 3, d: 4}", {"a": {"c": 3, "d": 4}}),
+        ({"a": {"b": {"c": 1}}}, "a: {b: !replace {d: {e: 2}}}", {"a": {"b": {"d": {"e": 2}}}}),
+        ({"a": 42}, "a: !replace {b: 1}", {"a": {"b": 1}}),
+        ({"x": 42}, "a: !replace {b: 1}", {"a": {"b": 1}, "x": 42}),
+    ],
+)
+def test_config_tools_realize__replace(config, expected, tmp_path, update):
+    update_config = tmp_path / "update.yaml"
+    update_config.write_text(update)
+    assert (
+        tools.realize(
+            input_config=YAMLConfig(config),
+            update_config=update_config,
+            output_format=FORMAT.yaml,
+        )
+        == expected
+    )
+
+
+@mark.parametrize(
+    ("key_path", "name", "update"),
+    [
+        ("a", "scalar", "a: !replace 42"),
+        ("a.b", "sequence", "a: {b: !replace [1, 2]}"),
+    ],
+)
+def test_config_tools_realize__replace_bad_tagged_node(key_path, name, tmp_path, update):
+    update_config = tmp_path / "update.yaml"
+    update_config.write_text(update)
+    with raises(UWConfigError) as e:
+        tools.realize(
+            input_config=YAMLConfig({"a": {"b": {"c": 1}}}),
+            update_config=update_config,
+            output_format=FORMAT.yaml,
+        )
+    assert str(e.value).startswith(f"At {key_path}, !replace must tag a mapping, not a {name}")
+
+
 def test_config_tools_realize__field_table(tmp_path):
     """
     Test reading a YAML config object and generating a field file table.

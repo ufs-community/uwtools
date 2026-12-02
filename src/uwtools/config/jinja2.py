@@ -20,6 +20,7 @@ from uwtools.config.support import (
     UWYAMLExtend,
     UWYAMLGlob,
     UWYAMLRemove,
+    UWYAMLReplace,
     format_to_config,
     uw_yaml_loader,
 )
@@ -40,6 +41,7 @@ _ConfigVal = (
     | UWYAMLExtend
     | UWYAMLGlob
     | UWYAMLRemove
+    | UWYAMLReplace
 )
 
 

@@ -18,6 +18,7 @@ from uwtools.config.support import (
     INCLUDE_TAG,
     UWYAMLConvert,
     UWYAMLExtend,
+    UWYAMLReplace,
     depth,
     dict_to_yaml_str,
     from_od,
@@ -327,6 +328,13 @@ class Config(ABC, UserDict):
                         error(msg % old.tagged_string, nextkeys)
                     case (UWYAMLExtend(), object()):
                         error("found no sequence to extend", nextkeys)
+                    case (UWYAMLReplace(), _):
+                        if isinstance(new.node, yaml.MappingNode):
+                            dst[key] = uw_yaml_loader()("").construct_mapping(new.node, deep=True)
+                        else:
+                            nodeid = getattr(new.node, "id", None)
+                            assert nodeid in ("scalar", "sequence")
+                            error(f"!replace must tag a mapping, not a {nodeid}", nextkeys)
                     case _:
                         dst[key] = new
 

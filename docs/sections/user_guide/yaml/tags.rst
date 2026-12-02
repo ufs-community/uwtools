@@ -270,6 +270,54 @@ and ``update.yaml``:
    $ uw config realize -i input.yaml --update-file update.yaml --output-format yaml
    pi: 3.141
 
+``!replace``
+^^^^^^^^^^^^
+
+Replaces an existing mapping in a base config, instead of merging into it. By default, when a config is updated, mappings are merged recursively: Keys present only in the base config are retained, and keys present in the updating config are added or overwrite their base-config counterparts. For example, given ``input.yaml``:
+
+.. code-block:: yaml
+
+   values:
+     a: 1
+     b: 2
+
+and ``update.yaml``:
+
+.. code-block:: yaml
+
+   values:
+     b: 3
+     c: 4
+
+.. code-block:: text
+
+   $ uw config realize -i input.yaml --update-file update.yaml
+   values:
+     a: 1
+     b: 3
+     c: 4
+
+When the updating mapping is tagged ``!replace``, the base-config mapping is discarded and the tagged mapping is used in its place. For example, given the same ``input.yaml`` and this ``update.yaml``:
+
+.. code-block:: yaml
+
+   values: !replace
+     b: 3
+     c: 4
+
+.. code-block:: text
+
+   $ uw config realize -i input.yaml --update-file update.yaml
+   values:
+     b: 3
+     c: 4
+
+.. note::
+
+   * ``!replace`` must be applied to a literal YAML mapping.
+   * It must be applied via a second, updating config, either via ``uw config realize`` with ``--update-file`` / ``-u`` specified, as shown above, or via ``uw config compose``.
+   * If the base config has no value, or a non-mapping value, at the same key path, the tagged mapping is simply set at that key path.
+
 ``!timedelta``
 ^^^^^^^^^^^^^^
 

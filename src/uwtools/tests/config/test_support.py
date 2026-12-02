@@ -36,6 +36,7 @@ def test_config_support_add_yaml_representers():
         support.UWYAMLConvert,
         support.UWYAMLGlob,
         support.UWYAMLRemove,
+        support.UWYAMLReplace,
         timedelta,
     ]:
         assert x in representers
@@ -275,6 +276,26 @@ class TestUWYAMLRemove:
 
     def test_UWYAMLRemove_dump(self, tmp_path):
         expected = "ns: !remove [1, 2, 3]"
+        old = tmp_path / "old.yaml"
+        old.write_text(expected)
+        c = YAMLConfig(old)
+        new = tmp_path / "new.yaml"
+        c.dump(new)
+        assert new.read_text().strip() == expected
+
+
+class TestUWYAMLReplace:
+    """
+    Tests for class uwtools.config.support.UWYAMLReplace.
+    """
+
+    def test_UWYAMLReplace(self, loader):
+        node = support.UWYAMLReplace(loader, yaml.ScalarNode(tag="!replace", value=""))
+        assert repr(node) == "!replace"
+        assert str(node) == "!replace"
+
+    def test_UWYAMLReplace_dump(self, tmp_path):
+        expected = "a: !replace {b: 1}"
         old = tmp_path / "old.yaml"
         old.write_text(expected)
         c = YAMLConfig(old)

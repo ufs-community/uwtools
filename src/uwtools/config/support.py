@@ -76,7 +76,7 @@ def add_yaml_representers() -> None:
         ),
     )
     yaml.add_representer(timedelta, timedelta2str)
-    for tag_class in [UWYAMLConvert, UWYAMLExtend, UWYAMLGlob, UWYAMLRemove]:
+    for tag_class in [UWYAMLConvert, UWYAMLExtend, UWYAMLGlob, UWYAMLRemove, UWYAMLReplace]:
         yaml.add_representer(tag_class, tag_class.represent)
 
 
@@ -136,7 +136,7 @@ def uw_yaml_loader() -> type[yaml.SafeLoader]:
     A loader with basic UW constructors added.
     """
     loader = _UWYAMLLoader
-    for tag_class in (UWYAMLConvert, UWYAMLExtend, UWYAMLGlob, UWYAMLRemove):
+    for tag_class in (UWYAMLConvert, UWYAMLExtend, UWYAMLGlob, UWYAMLRemove, UWYAMLReplace):
         for tag in tag_class.TAGS:
             loader.add_constructor(tag, tag_class)
     return loader
@@ -290,3 +290,11 @@ class UWYAMLRemove(UWYAMLTag):
     """
 
     TAGS = ("!remove",)
+
+
+class UWYAMLReplace(UWYAMLTag):
+    """
+    Support for a YAML tag that replaces, rather than merges into, a mapping.
+    """
+
+    TAGS = ("!replace",)
