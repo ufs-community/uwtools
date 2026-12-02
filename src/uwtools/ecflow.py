@@ -241,7 +241,7 @@ class _ECFlowDef:
 
     # Private
 
-    def _add_node(  # noqa: PLR0912, PLR0915
+    def _add_node(  # noqa: PLR0915
         self,
         config: dict,
         node: Node,

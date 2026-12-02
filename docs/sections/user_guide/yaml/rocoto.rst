@@ -198,6 +198,14 @@ The name of the task can be any string accepted by Rocoto as a task name (includ
      <value>siri</value>
    </envar>
 
+A variable with a ``null`` value (e.g. ``person:`` or ``person: null``) is rendered without a ``<value>`` tag, creating an environment variable that is defined but that has an empty value:
+
+.. code-block:: xml
+
+   <envar>
+     <name>person</name>
+   </envar>
+
 ``dependency:`` and ``hangdependency`` -- [Optional] Any number of dependencies accepted by Rocoto. This section is described in more detail below.
 
 The other keys not specifically mentioned here follow the same conventions as described in the :rocoto:`Rocoto<>` documentation.
@@ -346,6 +354,8 @@ The ``rocoto:`` Key
 
    rocoto:
      attrs:
+       corethrottle: 100
+       cyclelifespan: "3:00:00:00"
        cyclethrottle: 2
        realtime: true # required
        scheduler: slurm # required
@@ -353,7 +363,7 @@ The ``rocoto:`` Key
 
 .. code-block:: xml
 
-   <workflow cyclethrottle="2" realtime="true" scheduler="slurm" taskthrottle="20">
+   <workflow corethrottle="100" cyclelifespan="3:00:00:00" cyclethrottle="2" realtime="true" scheduler="slurm" taskthrottle="20">
      ...
    </workflow>
 
@@ -472,7 +482,6 @@ The following keys take strings values. Please see the :rocoto:`Rocoto documenta
    nodes:
    partition:
    queue:
-   rewind:
    shared:
    stderr:
    stdout:
@@ -527,6 +536,29 @@ Boolean operator keys operate on **one or more additional dependency entries** f
      </or>
    </dependency>
 
+The ``some:`` key additionally requires a ``threshold`` attribute, between 0 and 1, specified in an ``attrs:`` block alongside its child dependencies:
+
+.. code-block:: yaml
+
+   some:
+     attrs:
+       threshold: 0.5
+     taskdep_foo:
+       attrs:
+         task: foo
+     taskdep_bar:
+       attrs:
+         task: bar
+
+.. code-block:: xml
+
+   <dependency>
+     <some threshold="0.5">
+       <taskdep task="foo"/>
+       <taskdep task="bar"/>
+     </some>
+   </dependency>
+
 Comparison Dependencies
 ^^^^^^^^^^^^^^^^^^^^^^^^
 
@@ -550,51 +582,38 @@ The ``streq:`` and ``strneq:`` keys compare the values in their ``left:`` and ``
 Dependency Keys
 ^^^^^^^^^^^^^^^
 
-* The ``taskdep:`` key defines a dependency on another task's successful completion:
+* The ``bool:`` key, which takes a YAML boolean value, defines a constant dependency that is always (``true``) or never (``false``) satisfied. This is useful as a switch to turn portions of a workflow on or off:
 
   .. code-block:: yaml
 
-     taskdep:
-       attrs:
-         cycle_offset: "-06:00:00"
-         state: succeeded
-         task: hello # required
+     and:
+       bool_a: true
+       bool_b: false
 
   .. code-block:: xml
 
      <dependency>
-       <taskdep task="hello" state="succeeded" cycle_offset="-06:00:00"/>
+       <and>
+         <true/>
+         <false/>
+       </and>
      </dependency>
 
-* The ``taskvalid`` key defines a dependency on another task being defined in the same cycle. In this example, the task defined with the ``taskvalid:`` dependency would be runnable only if a task ``bar`` were defined in the same cycle:
+* The ``cycleexistdep:`` key defines a dependency on the existence of a cycle at the given offset from the current cycle:
 
   .. code-block:: yaml
 
-     validtask:
-       attrs:
-         task: bar
+     not:
+       cycleexistdep:
+         attrs:
+           cycle_offset: "-06:00:00" # required
 
   .. code-block:: xml
 
      <dependency>
-       <taskvalid task="bar"/>
-     </dependency>
-
-* The ``metataskdep:`` key defines a dependency on a metatask:
-
-  .. code-block:: yaml
-
-     metataskdep:
-       attrs:
-         cycle_offset: "-06:00:00"
-         state: succeeded
-         metatask: greetings # required
-         threshold: 1
-
-  .. code-block:: xml
-
-     <dependency>
-       <metataskdep metatask="greetings" state="succeeded" cycle_offset="-06:00:00" threshold="1"/>
+       <not>
+         <cycleexistdep cycle_offset="-06:00:00"/>
+       </not>
      </dependency>
 
 * The ``datadep:`` key defines a dependency on on-disk data:
@@ -615,21 +634,38 @@ Dependency Keys
 
   * The ``value:`` key accepts a ``cyclestr:`` block.
 
-* The ``timedep:`` key defines a dependency on a real-world time:
+* The ``metataskdep:`` key defines a dependency on a metatask:
 
-  .. code-block:: text
+  .. code-block:: yaml
 
-     timedep:
-       cyclestr:
-         value: @Y@m@d@H@M@S
+     metataskdep:
+       attrs:
+         cycle_offset: "-06:00:00"
+         state: succeeded
+         metatask: greetings # required
+         threshold: 1
 
   .. code-block:: xml
 
      <dependency>
-       <timedep><cyclestr>@Y@m@d@H@M@S</cyclestr></timedep>
+       <metataskdep metatask="greetings" state="succeeded" cycle_offset="-06:00:00" threshold="1"/>
      </dependency>
 
-  * The ``timedep:`` key will almost certainly want a ``cyclestr:`` block.
+* The ``rb:`` key defines a dependency on the result of evaluating Ruby code:
+
+  .. code-block:: yaml
+
+     rb:
+       command: File.exist?("/some/file")
+
+  .. code-block:: xml
+
+     <dependency>
+       <rb>File.exist?("/some/file")</rb>
+     </dependency>
+
+  * The ``command:`` key accepts a ``cyclestr:`` block.
+  * As with ``sh:``, the ``rb:`` key may be suffixed with an underscore and a name, e.g., ``rb_check:`` would translate to XML tag ``<rb name="check">``.
 
 * The ``sh:`` key defines a dependency on the successful execution of a shell command:
 
@@ -647,6 +683,71 @@ Dependency Keys
   * The ``command:`` key accepts a ``cyclestr:`` block.
   * The ``sh:`` key may be suffixed with an underscore and a name to provide a unique name for the dependency, e.g., ``sh_count_grib:`` would translate to XML tag ``<sh name="count_grib">``.
   * The optional attributes ``runopt`` and ``shell`` are accepted under an ``attrs:`` key. See the :rocoto:`Rocoto documentation<>` for details.
+
+* The ``taskdep:`` key defines a dependency on another task's successful completion:
+
+  .. code-block:: yaml
+
+     taskdep:
+       attrs:
+         cycle_offset: "-06:00:00"
+         state: succeeded
+         task: hello # required
+
+  .. code-block:: xml
+
+     <dependency>
+       <taskdep task="hello" state="succeeded" cycle_offset="-06:00:00"/>
+     </dependency>
+
+* The ``taskvalid`` key defines a dependency on another task being defined in the same cycle. In this example, the task defined with the ``taskvalid:`` dependency would be runnable only if a task ``bar`` were defined in the same cycle:
+
+  .. code-block:: yaml
+
+     taskvalid:
+       attrs:
+         task: bar
+
+  .. code-block:: xml
+
+     <dependency>
+       <taskvalid task="bar"/>
+     </dependency>
+
+* The ``timedep:`` key defines a dependency on a real-world time:
+
+  .. code-block:: text
+
+     timedep:
+       cyclestr:
+         value: @Y@m@d@H@M@S
+
+  .. code-block:: xml
+
+     <dependency>
+       <timedep><cyclestr>@Y@m@d@H@M@S</cyclestr></timedep>
+     </dependency>
+
+  * The ``timedep:`` key will almost certainly want a ``cyclestr:`` block.
+
+The ``rewind:`` Key
+^^^^^^^^^^^^^^^^^^^
+
+The optional ``rewind:`` key defines one or more actions to be executed when the task is rewound via ``rocotorewind``. It accepts one or more ``sh:`` and/or ``rb:`` entries, with the same syntax as the ``sh:`` and ``rb:`` dependencies described above. Each key may be suffixed with an underscore and a name, which is used as the value of the element's ``name`` attribute.
+
+.. code-block:: yaml
+
+   rewind:
+     sh_cleanup:
+       attrs:
+         shell: /bin/bash
+       command: rm -f /path/to/output/file
+
+.. code-block:: xml
+
+   <rewind>
+     <sh shell="/bin/bash" name="cleanup">rm -f /path/to/output/file</sh>
+   </rewind>
 
 The ``metatask:`` Key
 ---------------------

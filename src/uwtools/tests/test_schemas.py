@@ -2867,6 +2867,95 @@ def test_schema_rocoto_compoundTimeString():
     assert "is not valid" in errors({"cyclestr": {"value": "@Y@m@d@H", "attrs": {"offset": "x"}}})
 
 
+@mark.parametrize("key", ["bool", "bool_foo"])
+def test_schema_rocoto_dependency_bool(key):
+    errors = schema_validator("rocoto", "$defs", "dependency")
+    # Boolean values are ok:
+    assert not errors({key: True})
+    assert not errors({key: False})
+    # Non-boolean values are not:
+    assert "'true' is not of type 'boolean'" in errors({key: "true"})
+    assert "None is not of type 'boolean'" in errors({key: None})
+
+
+def test_schema_rocoto_dependency_cycleexistdep():
+    errors = schema_validator("rocoto", "$defs", "dependency")
+    # Basic spec:
+    assert not errors({"cycleexistdep": {"attrs": {"cycle_offset": "-06:00:00"}}})
+    # A _<name> suffix is allowed:
+    assert not errors({"cycleexistdep_foo": {"attrs": {"cycle_offset": 3600}}})
+    # The "attrs" property is mandatory:
+    assert "'attrs' is a required property" in errors({"cycleexistdep": {}})
+    # The "cycle_offset" attribute is mandatory:
+    assert "'cycle_offset' is a required property" in errors({"cycleexistdep": {"attrs": {}}})
+    # The "cycle_offset" attribute must be a valid time:
+    assert "is not valid" in errors({"cycleexistdep": {"attrs": {"cycle_offset": "foo"}}})
+    # Other attributes are not allowed:
+    assert "'foo' was unexpected" in errors(
+        {"cycleexistdep": {"attrs": {"cycle_offset": 0, "foo": "bar"}}}
+    )
+
+
+def test_schema_rocoto_dependency_rb():
+    errors = schema_validator("rocoto", "$defs", "dependency")
+    # Basic spec:
+    assert not errors({"rb": {"command": "true"}})
+    # The "command" property is mandatory:
+    assert "command' is a required property" in errors({"rb": {}})
+    # A _<name> suffix is allowed:
+    assert not errors({"rb_foo": {"command": "true"}})
+    # Attributes are not allowed:
+    assert "Additional properties are not allowed ('attrs' was unexpected)" in errors(
+        {"rb": {"attrs": {"shell": "/bin/bash"}, "command": "true"}}
+    )
+    # The command is a compoundTimeString:
+    assert not errors({"rb": {"command": {"cyclestr": {"value": "@Y > 2000"}}}})
+
+
+def test_schema_rocoto_dependency_some():
+    errors = schema_validator("rocoto", "$defs", "dependency")
+    config = {"attrs": {"threshold": 0.5}, "taskdep": {"attrs": {"task": "foo"}}}
+    # Basic spec:
+    assert not errors({"some": config})
+    # A _<name> suffix is allowed:
+    assert not errors({"some_foo": config})
+    # Nested dependencies are ok:
+    assert not errors({"some": {**config, "and": {"bool": True}}})
+    # The "attrs" property is mandatory:
+    assert "'attrs' is a required property" in errors({"some": with_del(config, "attrs")})
+    # The "threshold" attribute is mandatory:
+    assert "'threshold' is a required property" in errors({"some": with_set(config, {}, "attrs")})
+    # The "threshold" attribute must be in [0, 1]:
+    assert not errors({"some": with_set(config, 0, "attrs", "threshold")})
+    assert not errors({"some": with_set(config, 1, "attrs", "threshold")})
+    assert "is greater than the maximum" in errors(
+        {"some": with_set(config, 2, "attrs", "threshold")}
+    )
+    assert "is less than the minimum" in errors(
+        {"some": with_set(config, -1, "attrs", "threshold")}
+    )
+    # At least one dependency is required:
+    assert "does not have enough properties" in errors({"some": {"attrs": {"threshold": 0.5}}})
+    # Unknown dependencies are not allowed:
+    assert "'foo' was unexpected" in errors({"some": with_set(config, {}, "foo")})
+
+
+def test_schema_rocoto_dependency_taskvalid():
+    errors = schema_validator("rocoto", "$defs", "dependency")
+    # Basic spec:
+    assert not errors({"taskvalid": {"attrs": {"task": "foo"}}})
+    # The "attrs" property is mandatory:
+    assert "'attrs' is a required property" in errors({"taskvalid": {}})
+    # The "task" attribute is mandatory:
+    assert "'task' is a required property" in errors({"taskvalid": {"attrs": {}}})
+
+
+def test_schema_rocoto_dependency_unknown():
+    errors = schema_validator("rocoto", "$defs", "dependency")
+    assert "'foo' was unexpected" in errors({"foo": {}})
+    assert "should be non-empty" in errors({})
+
+
 def test_schema_rocoto_dependency_sh():
     errors = schema_validator("rocoto", "$defs", "dependency")
     # Basic spec:
@@ -2885,6 +2974,25 @@ def test_schema_rocoto_dependency_sh():
     )
     # The command is a compoundTimeString:
     assert not errors({"sh": {"command": {"cyclestr": {"value": "foo-@Y@m@d@H"}}}})
+
+
+def test_schema_rocoto_metatask_children():
+    errors = schema_validator("rocoto", "$defs", "metatask")
+    task = {"command": "/bin/true", "cores": 1, "walltime": "00:01:00"}
+    config = {"attrs": {"mode": "serial"}, "var": {"x": "1 2"}}
+    # Any number of tasks and metatasks is ok:
+    assert not errors({**config, **{f"task_{n}": task for n in range(5)}})
+    assert not errors(
+        {
+            **config,
+            "metatask_a": {"var": {"y": "3"}, "task_a": task},
+            "task_b": task,
+            "task_c": task,
+        }
+    )
+    # At least one task or metatask is required:
+    for invalid in [{"var": {"x": "1 2"}}, config]:
+        assert "should not be valid under" in errors(invalid)
 
 
 def test_schema_rocoto_metatask_attrs():
@@ -2977,6 +3085,24 @@ def test_schema_rocoto_workflow_top():
         assert "is a required property" in errors(with_del(config, key))
     # Additional properties are not allowed:
     assert "Additional properties are not allowed" in errors(with_set(config, "bar", "foo"))
+
+
+def test_schema_rocoto_workflow_attrs():
+    errors = schema_validator("rocoto", "$defs", "rocoto", "properties", "attrs")
+    config = {"realtime": False, "scheduler": "slurm"}
+    # Basic spec:
+    assert not errors(config)
+    # Throttles must be non-negative integers:
+    for key in ["corethrottle", "cyclethrottle", "taskthrottle"]:
+        assert not errors(with_set(config, 0, key))
+        assert not errors(with_set(config, 42, key))
+        assert "-1 is less than the minimum of 0" in errors(with_set(config, -1, key))
+        assert "'foo' is not of type 'integer'" in errors(with_set(config, "foo", key))
+    # The "cyclelifespan" attribute must be a non-negative time:
+    for val in [259200, "72:00:00", "3:00:00:00"]:
+        assert not errors(with_set(config, val, "cyclelifespan"))
+    for val in [-1, "-01:00:00", "foo"]:
+        assert "is not valid" in errors(with_set(config, val, "cyclelifespan"))
 
 
 def test_schema_rocoto_workflow_cycledef():
@@ -3125,6 +3251,25 @@ def test_schema_rocoto_workflow_cycledef_crontab_like_ok_examples(spec):
     assert not errors([{"spec": spec}])
 
 
+def test_schema_rocoto_task_rewind():
+    errors = schema_validator("rocoto", "$defs", "task", "properties", "rewind")
+    # Basic specs:
+    assert not errors({"sh": {"command": "rm -f /some/file"}})
+    assert not errors({"rb": {"command": "true"}})
+    # Multiple suffixed entries are ok:
+    assert not errors(
+        {"rb_a": {"command": "true"}, "sh_b": {"attrs": {"shell": "/bin/bash"}, "command": "ls"}}
+    )
+    # At least one entry is required:
+    assert "should be non-empty" in errors({})
+    # Other entries are not allowed:
+    assert "'taskdep' does not match any of the regexes" in errors(
+        {"taskdep": {"attrs": {"task": "foo"}}}
+    )
+    # A string is not allowed:
+    assert "is not of type 'object'" in errors("rm -f /some/file")
+
+
 def test_schema_rocoto_task_resources():
     errors = schema_validator("rocoto", "$defs", "task")
     config = {"command": "/bin/true", "nodes": "1:ppn=1", "walltime": "00:01:00"}
@@ -3169,7 +3314,7 @@ def test_schema_rocoto_task_resources():
     assert "'stderr' is a required property" in errors(with_set(config, "a", "stdout"))
     assert "'stdout' is a required property" in errors(with_set(config, "b", "stderr"))
     # Some values must be strings:
-    for key in ["account", "exclusive", "memory", "partition", "queue", "rewind", "shared"]:
+    for key in ["account", "exclusive", "memory", "partition", "queue", "shared"]:
         assert "None is not of type 'string'" in errors(with_set(config, None, key))
     # Some values can be compound time strings:
     for key in ["command", "deadline", "jobname", "join", "native", "stderr", "stdout"]:
