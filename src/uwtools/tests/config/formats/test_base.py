@@ -13,9 +13,9 @@ import yaml
 from pytest import fixture, mark, raises
 
 from uwtools.config import tools
-from uwtools.config.formats.base import Config
+from uwtools.config.formats.base import Config, _replace
 from uwtools.config.formats.yaml import YAMLConfig
-from uwtools.config.support import depth, uw_yaml_loader
+from uwtools.config.support import UWYAMLConvert, depth, uw_yaml_loader
 from uwtools.exceptions import UWConfigError
 from uwtools.tests.support import fixture_path
 from uwtools.utils.file import FORMAT, readable
@@ -396,3 +396,26 @@ def test_config_base__obj_update_from_immutatble():
     assert config1["foo"] == 42
     assert config["foo"] == sub
     assert config["foo"] is not config2["foo"]  # ensure the link is broken
+
+
+@mark.parametrize(
+    ("text", "expected"),
+    [
+        ("42", 42),
+        ("!replace 42", 42),
+        ("{outer: {inner: !replace {x: 1}}}", {"outer": {"inner": {"x": 1}}}),
+        ("!replace {inner: !replace {x: 1}}", {"inner": {"x": 1}}),
+        ("[!replace 42, !replace {x: !replace [1, 2]}]", [42, {"x": [1, 2]}]),
+    ],
+)
+def test_config_base__replace(expected, text):
+    value = yaml.load(text, Loader=uw_yaml_loader())
+    assert _replace(value) == expected
+
+
+def test_config_base__replace_other_tags():
+    value = yaml.load("!replace {x: !int '{{ number }}'}", Loader=uw_yaml_loader())
+    replaced = _replace(value)
+    assert isinstance(replaced, dict)
+    assert isinstance(replaced["x"], UWYAMLConvert)
+    assert replaced["x"].value == "{{ number }}"

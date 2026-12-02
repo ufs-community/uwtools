@@ -1163,6 +1163,45 @@ def test_config_tools_realize__values_needed_yaml(uwcaplog):
     assert dedent(expected).strip() in uwcaplog.text.strip()
 
 
+@mark.parametrize("operation", ["compose", "compose_realize", "realize"])
+@mark.parametrize(
+    ("config", "update", "expected"),
+    [
+        ({}, "outer: {inner: !replace {x: 1}}", {"outer": {"inner": {"x": 1}}}),
+        ({"outer": 42}, "outer: {inner: !replace {x: 1}}", {"outer": {"inner": {"x": 1}}}),
+        (
+            {"outer": {"inner": {"old": 2}, "keep": 3}},
+            "outer: {inner: !replace {x: 1}}",
+            {"outer": {"inner": {"x": 1}, "keep": 3}},
+        ),
+        (
+            {"outer": {"inner": {"old": 2}, "keep": 3}},
+            "outer: !replace {inner: !replace {x: 1}}",
+            {"outer": {"inner": {"x": 1}}},
+        ),
+        ({"outer": []}, "outer: [!replace 42]", {"outer": [42]}),
+        ({"outer": [0]}, "outer: !replace [!replace {x: 1}]", {"outer": [{"x": 1}]}),
+        ({"outer": [0]}, "outer: !extend [!replace {x: 1}]", {"outer": [0, {"x": 1}]}),
+    ],
+)
+def test_config_tools_replace_recursive(config, expected, operation, tmp_path, update):
+    update_config = tmp_path / "update.yaml"
+    update_config.write_text(update)
+    if operation == "realize":
+        actual = tools.realize(
+            input_config=YAMLConfig(config),
+            output_format=FORMAT.yaml,
+            update_config=update_config,
+        )
+    else:
+        actual = tools.compose(
+            configs=[config, update_config],
+            input_format=FORMAT.yaml,
+            realize=operation == "compose_realize",
+        ).data
+    assert actual == expected
+
+
 @mark.parametrize(
     ("fmt", "obj"),
     [

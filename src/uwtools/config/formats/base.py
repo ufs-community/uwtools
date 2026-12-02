@@ -315,7 +315,10 @@ class Config(ABC, UserDict):
                         update(new, old, nextkeys)
                     case (UWYAMLExtend(), list()):
                         if isinstance(new.node, yaml.SequenceNode):
-                            old.extend(uw_yaml_loader()("").construct_sequence(new.node))
+                            old.extend(
+                                _replace(val)
+                                for val in uw_yaml_loader()("").construct_sequence(new.node)
+                            )
                         else:
                             nodeid = getattr(new.node, "id", None)
                             assert nodeid in ("mapping", "scalar")
@@ -328,12 +331,25 @@ class Config(ABC, UserDict):
                         error(msg % old.tagged_string, nextkeys)
                     case (UWYAMLExtend(), object()):
                         error("found no sequence to extend", nextkeys)
-                    case (UWYAMLReplace(), _):
-                        dst[key] = new.replacement
                     case _:
-                        dst[key] = new
+                        dst[key] = _replace(new)
 
         update(deepcopy(src.data if isinstance(src, UserDict) else src), self.data)
+
+
+def _replace(value: object) -> object:
+    """
+    Recursively unwrap replacement tags without merging values or processing other tags.
+    """
+    match value:
+        case UWYAMLReplace():
+            return _replace(value.replacement)
+        case dict():
+            return {key: _replace(val) for key, val in value.items()}
+        case list():
+            return [_replace(val) for val in value]
+        case _:
+            return value
 
 
 def _to_dict(x: dict | Namelist) -> dict:
