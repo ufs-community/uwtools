@@ -294,6 +294,21 @@ class TestUWYAMLReplace:
         assert repr(node) == "!replace"
         assert str(node) == "!replace"
 
+    @mark.parametrize(
+        ("text", "expected"),
+        [
+            ("!replace", None),
+            ("!replace 42", 42),
+            ("!replace '42'", "42"),
+            ("!replace [1, {a: 2}]", [1, {"a": 2}]),
+            ("!replace {a: {b: [1, 2]}}", {"a": {"b": [1, 2]}}),
+        ],
+    )
+    def test_UWYAMLReplace_replacement(self, expected, text):
+        node = yaml.load(text, Loader=support.uw_yaml_loader())
+        assert isinstance(node, support.UWYAMLReplace)
+        assert node.replacement == expected
+
     def test_UWYAMLReplace_dump(self, tmp_path):
         expected = "a: !replace {b: 1}"
         old = tmp_path / "old.yaml"

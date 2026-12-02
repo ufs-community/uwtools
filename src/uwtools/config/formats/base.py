@@ -328,15 +328,8 @@ class Config(ABC, UserDict):
                         error(msg % old.tagged_string, nextkeys)
                     case (UWYAMLExtend(), object()):
                         error("found no sequence to extend", nextkeys)
-                    case (UWYAMLReplace(), dict()):
-                        if isinstance(new.node, yaml.MappingNode):
-                            dst[key] = uw_yaml_loader()("").construct_mapping(new.node, deep=True)
-                        else:
-                            nodeid = getattr(new.node, "id", None)
-                            assert nodeid in ("scalar", "sequence")
-                            error(f"!replace must tag a mapping, not a {nodeid}", nextkeys)
-                    case (UWYAMLReplace(), object()):
-                        error("found no mapping to replace", nextkeys)
+                    case (UWYAMLReplace(), _):
+                        dst[key] = new.replacement
                     case _:
                         dst[key] = new
 

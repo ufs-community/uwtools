@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import math
 from collections import OrderedDict
-from copy import deepcopy
+from copy import copy, deepcopy
 from datetime import datetime, timedelta
 from functools import cache, partial
 from importlib import import_module
@@ -294,7 +294,19 @@ class UWYAMLRemove(UWYAMLTag):
 
 class UWYAMLReplace(UWYAMLTag):
     """
-    Support for a YAML tag that replaces, rather than merges into, a mapping.
+    Support for a YAML tag that replaces, rather than merges with, a value.
     """
 
     TAGS = ("!replace",)
+
+    @property
+    def replacement(self) -> object:
+        """
+        Return the tagged value, constructed as if it had not been tagged.
+        """
+        loader = uw_yaml_loader()("")
+        node = copy(self.node)
+        value = node.value if isinstance(node, yaml.ScalarNode) else None
+        # A quoted scalar is a string, so only plain scalars have their type implicitly resolved:
+        node.tag = loader.resolve(type(node), value, (getattr(node, "style", None) is None, True))
+        return loader.construct_object(node, deep=True)

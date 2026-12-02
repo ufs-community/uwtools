@@ -273,7 +273,7 @@ and ``update.yaml``:
 ``!replace``
 ^^^^^^^^^^^^
 
-Replaces an existing mapping in a base config, instead of merging into it. By default, when a config is updated, mappings are merged recursively: Keys present only in the base config are retained, and keys present in the updating config are added or overwrite their base-config counterparts. For example, given ``input.yaml``:
+Replaces a value in a base config with the tagged value, instead of merging the two. By default, when a config is updated, mappings are merged recursively: Keys present only in the base config are retained, and keys present in the updating config are added or overwrite their base-config counterparts. For example, given ``input.yaml``:
 
 .. code-block:: yaml
 
@@ -314,9 +314,9 @@ When the updating mapping is tagged ``!replace``, the base-config mapping is dis
 
 .. note::
 
-   * ``!replace`` must be applied to a literal YAML mapping.
+   * ``!replace`` may tag any kind of value: a mapping, a sequence, or a scalar.
    * It must be applied via a second, updating config, either via ``uw config realize`` with ``--update-file`` / ``-u`` specified, as shown above, or via ``uw config compose``.
-   * The value-to-replace in the base config must exist at the same key path as the value tagged ``!replace`` in the updating config, and must be a mapping. (To replace a non-mapping value, or to set a value at a key path absent from the base config, simply omit the tag.)
+   * The tag only changes behavior when both the base-config value and the tagged value are mappings. Otherwise, the result is the same as without the tag: The tagged value replaces any base-config value at the same key path, or is added if no such value exists. The tag may therefore be used defensively, when the kind of the value to be replaced is not known in advance.
 
 ``!timedelta``
 ^^^^^^^^^^^^^^
