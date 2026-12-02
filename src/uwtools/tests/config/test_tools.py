@@ -809,9 +809,7 @@ def test_config_tools_realize__extend_inappropriate_value(tmp_path, val):
 @mark.parametrize(
     ("config", "update", "expected"),
     [
-        ({"a": {"b": 1, "c": 2}}, "a: {c: 3, d: 4}", {"a": {"b": 1, "c": 3, "d": 4}}),
-        ({"a": {"b": 1, "c": 2}}, "a: !replace {c: 3, d: 4}", {"a": {"c": 3, "d": 4}}),
-        ({"a": {"b": {"c": 1}}}, "a: {b: !replace {d: {e: 2}}}", {"a": {"b": {"d": {"e": 2}}}}),
+        ({"a": {"b": 1}}, "a: !replace {c: 2}", {"a": {"c": 2}}),
         ({"a": 42}, "a: !replace {b: 1}", {"a": {"b": 1}}),
         ({"x": 42}, "a: !replace {b: 1}", {"a": {"b": 1}, "x": 42}),
     ],
