@@ -306,7 +306,13 @@ class UWYAMLReplace(UWYAMLTag):
         """
         loader = uw_yaml_loader()("")
         node = copy(self.node)
-        value = node.value if isinstance(node, yaml.ScalarNode) else None
-        # A quoted scalar is a string, so only plain scalars have their type implicitly resolved:
-        node.tag = loader.resolve(type(node), value, (getattr(node, "style", None) is None, True))
+        match node:
+            case yaml.MappingNode():
+                node.tag = loader.DEFAULT_MAPPING_TAG
+            case yaml.SequenceNode():
+                node.tag = loader.DEFAULT_SEQUENCE_TAG
+            case yaml.ScalarNode(style=None):  # plain scalar: infer type from text, e.g. 42 -> int
+                node.tag = loader.resolve(yaml.ScalarNode, node.value, implicit=(True, False))
+            case _:  # quoted scalar: always a string
+                node.tag = loader.DEFAULT_SCALAR_TAG
         return loader.construct_object(node, deep=True)
