@@ -23,7 +23,7 @@ Or explicit:
    integer: !!int "3"
    float: !!float "3.14"
 
-**NB** Values tagged with UW YAML tags must be strings. Use quotes as necessary to ensure that they are.
+**NB** Values tagged with UW type-conversion tags (``!bool``, ``!datetime``, ``!dict``, ``!float``, ``!int``, ``!list``, and ``!timedelta``) must be strings. Use quotes as necessary to ensure that they are. Other custom tags have their own requirements, described below.
 
 ``!bool``
 ^^^^^^^^^
