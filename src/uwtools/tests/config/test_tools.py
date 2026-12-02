@@ -810,8 +810,6 @@ def test_config_tools_realize__extend_inappropriate_value(tmp_path, val):
     ("config", "update", "expected"),
     [
         ({"a": {"b": 1}}, "a: !replace {c: 2}", {"a": {"c": 2}}),
-        ({"a": 42}, "a: !replace {b: 1}", {"a": {"b": 1}}),
-        ({"x": 42}, "a: !replace {b: 1}", {"a": {"b": 1}, "x": 42}),
     ],
 )
 def test_config_tools_realize__replace(config, expected, tmp_path, update):
@@ -840,6 +838,19 @@ def test_config_tools_realize__replace_bad_tagged_node(key_path, name, tmp_path,
             output_format=FORMAT.yaml,
         )
     assert str(e.value).startswith(f"At {key_path}, !replace must tag a mapping, not a {name}")
+
+
+@mark.parametrize("val", [{"a": [1, 2, 3]}, {"x": 42}, {"x": [1, 2, 3]}])
+def test_config_tools_realize__replace_inappropriate_value(tmp_path, val):
+    update_config = tmp_path / "update.yaml"
+    update_config.write_text("foo: bar\nx: !replace {b: 1}")
+    with raises(UWConfigError) as e:
+        tools.realize(
+            input_config=YAMLConfig(val),
+            update_config=update_config,
+            output_format=FORMAT.yaml,
+        )
+    assert str(e.value).startswith("At x, found no mapping to replace")
 
 
 def test_config_tools_realize__field_table(tmp_path):

@@ -316,7 +316,7 @@ When the updating mapping is tagged ``!replace``, the base-config mapping is dis
 
    * ``!replace`` must be applied to a literal YAML mapping.
    * It must be applied via a second, updating config, either via ``uw config realize`` with ``--update-file`` / ``-u`` specified, as shown above, or via ``uw config compose``.
-   * If the base config has no value, or a non-mapping value, at the same key path, the tagged mapping is simply set at that key path.
+   * The value-to-replace in the base config must exist at the same key path as the value tagged ``!replace`` in the updating config, and must be a mapping. (To replace a non-mapping value, or to set a value at a key path absent from the base config, simply omit the tag.)
 
 ``!timedelta``
 ^^^^^^^^^^^^^^
