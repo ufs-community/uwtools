@@ -819,14 +819,10 @@ def test_config_tools_realize__extend_inappropriate_value(tmp_path, val):
 def test_config_tools_realize__replace(config, expected, tmp_path, update):
     update_config = tmp_path / "update.yaml"
     update_config.write_text(update)
-    assert (
-        tools.realize(
-            input_config=YAMLConfig(config),
-            update_config=update_config,
-            output_format=FORMAT.yaml,
-        )
-        == expected
+    actual = tools.realize(
+        input_config=YAMLConfig(config), update_config=update_config, output_format=FORMAT.yaml
     )
+    assert actual == expected
 
 
 @mark.parametrize(
