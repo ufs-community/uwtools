@@ -28,7 +28,7 @@ def loader():
 # Tests
 
 
-def test_UWYAMLDumper_serialize_node():
+def test__UWYAMLDumper_serialize_node():
     dumper = support._UWYAMLDumper(StringIO())
     node = yaml.ScalarNode(tag="!replace", value="42")
     with patch.object(yaml.Dumper, "serialize_node") as serialize:
