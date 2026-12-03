@@ -107,7 +107,7 @@ def test_yaml_include_files():
     ],
 )
 def test_yaml_include_in_replacement(expected, tmp_path, update_yaml):
-    # These tests enforce !incldue semantics in the context of a !replace-tagged value in an update
+    # These tests enforce !include semantics in the context of a !replace-tagged value in an update
     # config: A relative path to an included file is relative to the update config, not to the base
     # config.
     for name in ("base", "update"):
