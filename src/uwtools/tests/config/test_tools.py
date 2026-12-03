@@ -1192,6 +1192,11 @@ def test_config_tools_realize__values_needed_yaml(uwcaplog):
         ({"outer": []}, "outer: [!replace 42]", {"outer": [42]}),
         ({"outer": [0]}, "outer: !replace [!replace {x: 1}]", {"outer": [{"x": 1}]}),
         ({"outer": [0]}, "outer: !extend [!replace {x: 1}]", {"outer": [0, {"x": 1}]}),
+        (
+            {"outer": [0]},
+            "outer: !extend [{x: !replace 42}, [1, 2]]",
+            {"outer": [0, {"x": 42}, [1, 2]]},
+        ),
     ],
 )
 def test_config_tools_replace_recursive(config, expected, operation, tmp_path, update):

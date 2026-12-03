@@ -315,10 +315,8 @@ class Config(ABC, UserDict):
                         update(new, old, nextkeys)
                     case (UWYAMLExtend(), list()):
                         if isinstance(new.node, yaml.SequenceNode):
-                            old.extend(
-                                _replace(val)
-                                for val in uw_yaml_loader()("").construct_sequence(new.node)
-                            )
+                            items = uw_yaml_loader()("").construct_sequence(new.node, deep=True)
+                            old.extend(_replace(val) for val in items)
                         else:
                             nodeid = getattr(new.node, "id", None)
                             assert nodeid in ("mapping", "scalar")
