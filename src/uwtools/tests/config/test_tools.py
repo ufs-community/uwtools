@@ -27,6 +27,29 @@ from uwtools.tests.support import compare_files, fixture_path
 from uwtools.utils.file import _stdinproxy as stdinproxy
 from uwtools.utils.file import writable
 
+REPLACE_RECURSIVE_CASES = [
+    ({}, "outer: {inner: !replace {x: 1}}", {"outer": {"inner": {"x": 1}}}),
+    ({"outer": 42}, "outer: {inner: !replace {x: 1}}", {"outer": {"inner": {"x": 1}}}),
+    (
+        {"outer": {"inner": {"old": 2}, "keep": 3}},
+        "outer: {inner: !replace {x: 1}}",
+        {"outer": {"inner": {"x": 1}, "keep": 3}},
+    ),
+    (
+        {"outer": {"inner": {"old": 2}, "keep": 3}},
+        "outer: !replace {inner: !replace {x: 1}}",
+        {"outer": {"inner": {"x": 1}}},
+    ),
+    ({"outer": []}, "outer: [!replace 42]", {"outer": [42]}),
+    ({"outer": [0]}, "outer: !replace [!replace {x: 1}]", {"outer": [{"x": 1}]}),
+    ({"outer": [0]}, "outer: !extend [!replace {x: 1}]", {"outer": [0, {"x": 1}]}),
+    (
+        {"outer": [0]},
+        "outer: !extend [{x: !replace 42}, [1, 2]]",
+        {"outer": [0, {"x": 42}, [1, 2]]},
+    ),
+]
+
 # Fixtures
 
 
@@ -527,31 +550,7 @@ def test_config_tools_compose__realize(realize, tmp_path, utc):
 
 
 @mark.parametrize("realize", [False, True])
-@mark.parametrize(
-    ("config", "update", "expected"),
-    [
-        ({}, "outer: {inner: !replace {x: 1}}", {"outer": {"inner": {"x": 1}}}),
-        ({"outer": 42}, "outer: {inner: !replace {x: 1}}", {"outer": {"inner": {"x": 1}}}),
-        (
-            {"outer": {"inner": {"old": 2}, "keep": 3}},
-            "outer: {inner: !replace {x: 1}}",
-            {"outer": {"inner": {"x": 1}, "keep": 3}},
-        ),
-        (
-            {"outer": {"inner": {"old": 2}, "keep": 3}},
-            "outer: !replace {inner: !replace {x: 1}}",
-            {"outer": {"inner": {"x": 1}}},
-        ),
-        ({"outer": []}, "outer: [!replace 42]", {"outer": [42]}),
-        ({"outer": [0]}, "outer: !replace [!replace {x: 1}]", {"outer": [{"x": 1}]}),
-        ({"outer": [0]}, "outer: !extend [!replace {x: 1}]", {"outer": [0, {"x": 1}]}),
-        (
-            {"outer": [0]},
-            "outer: !extend [{x: !replace 42}, [1, 2]]",
-            {"outer": [0, {"x": 42}, [1, 2]]},
-        ),
-    ],
-)
+@mark.parametrize(("config", "update", "expected"), REPLACE_RECURSIVE_CASES)
 def test_config_tools_compose__replace_recursive(config, expected, realize, tmp_path, update):
     update_config = tmp_path / "update.yaml"
     update_config.write_text(update)
@@ -1066,31 +1065,7 @@ def test_config_tools_realize__replace_in_input_config(expected, output_format, 
     assert tools.realize(input_config=input_config, output_format=output_format) == expected
 
 
-@mark.parametrize(
-    ("config", "update", "expected"),
-    [
-        ({}, "outer: {inner: !replace {x: 1}}", {"outer": {"inner": {"x": 1}}}),
-        ({"outer": 42}, "outer: {inner: !replace {x: 1}}", {"outer": {"inner": {"x": 1}}}),
-        (
-            {"outer": {"inner": {"old": 2}, "keep": 3}},
-            "outer: {inner: !replace {x: 1}}",
-            {"outer": {"inner": {"x": 1}, "keep": 3}},
-        ),
-        (
-            {"outer": {"inner": {"old": 2}, "keep": 3}},
-            "outer: !replace {inner: !replace {x: 1}}",
-            {"outer": {"inner": {"x": 1}}},
-        ),
-        ({"outer": []}, "outer: [!replace 42]", {"outer": [42]}),
-        ({"outer": [0]}, "outer: !replace [!replace {x: 1}]", {"outer": [{"x": 1}]}),
-        ({"outer": [0]}, "outer: !extend [!replace {x: 1}]", {"outer": [0, {"x": 1}]}),
-        (
-            {"outer": [0]},
-            "outer: !extend [{x: !replace 42}, [1, 2]]",
-            {"outer": [0, {"x": 42}, [1, 2]]},
-        ),
-    ],
-)
+@mark.parametrize(("config", "update", "expected"), REPLACE_RECURSIVE_CASES)
 def test_config_tools_realize__replace_recursive(config, expected, tmp_path, update):
     update_config = tmp_path / "update.yaml"
     update_config.write_text(update)
