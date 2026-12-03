@@ -843,6 +843,7 @@ def test_config_tools_realize__replace(config, expected, tmp_path, update):
     [
         (FORMAT.sh, "c: !replace 42\nd: '{{ c + 1 }}'", {"c": 42, "d": "43"}),
         (FORMAT.yaml, "x: 1\na: !replace {b: '{{ x }}'}", {"x": 1, "a": {"b": "1"}}),
+        (FORMAT.yaml, "a: {d: '{{ c }}', c: !replace 42}", {"a": {"d": "42", "c": 42}}),
     ],
 )
 def test_config_tools_realize__replace_in_input_config(expected, output_format, text, tmp_path):

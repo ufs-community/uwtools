@@ -460,6 +460,8 @@ def _update_context(context: dict, local: dict | None = None) -> dict:
                 return v.converted
             except Exception:  # noqa: BLE001
                 return nil
+        if isinstance(v, UWYAMLReplace):
+            return resolve(v.replacement)
         if isinstance(v, dict):
             return {k: Pending() if (r := resolve(x)) is nil else r for k, x in v.items()}
         if isinstance(v, list):

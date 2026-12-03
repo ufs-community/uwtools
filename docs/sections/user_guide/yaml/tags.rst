@@ -315,7 +315,7 @@ When the updating mapping is tagged ``!replace``, the base-config mapping is dis
 .. note::
 
    * ``!replace`` may tag any kind of value: a mapping, a sequence, or a scalar.
-   * It must be applied via a second, updating config, either via ``uw config realize`` with ``--update-file`` / ``-u`` specified, as shown above, or via ``uw config compose``.
+   * It only has an effect when applied via a second, updating config, either via ``uw config realize`` with ``--update-file`` / ``-u`` specified, as shown above, or via ``uw config compose``. Elsewhere, the tag is ignored and the tagged value is used as-is.
    * The tag only changes behavior when both the base-config value and the tagged value are mappings. Otherwise, the result is the same as without the tag: The tagged value replaces any base-config value at the same key path, or is added if no such value exists. The tag may therefore be used defensively, when the kind of the value to be replaced is not known in advance.
 
 ``!timedelta``

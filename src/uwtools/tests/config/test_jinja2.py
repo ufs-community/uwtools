@@ -248,6 +248,19 @@ def test_config_jinja2_realize__replace(expected, logged, text):
     assert logged("[realize] Replacing: !replace")
 
 
+@mark.parametrize("where", ["context", "local"])
+def test_config_jinja2_realize__replace_referenced(where):
+    tagged = yaml.load("c: !replace 42", Loader=uw_yaml_loader())
+    kwargs = {"context": tagged} if where == "context" else {"context": {}, "local": tagged}
+    assert jinja2.realize(val="{{ c }}", **kwargs) == "42"
+
+
+def test_config_jinja2__update_context__replace():
+    context = yaml.load("a: !replace {b: !replace 1}", Loader=uw_yaml_loader())
+    local = yaml.load("c: !replace [2]", Loader=uw_yaml_loader())
+    assert jinja2._update_context(context=context, local=local) == {"a": {"b": 1}, "c": [2]}
+
+
 def test_config_jinja2_realize__str_expression_rendered():
     # Context permitting, Jinja2 variables/expressions are rendered:
     val = "{% for a in as %}{{ a }}{% endfor %}"
