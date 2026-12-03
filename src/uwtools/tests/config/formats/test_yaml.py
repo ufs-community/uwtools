@@ -102,8 +102,8 @@ def test_yaml_include_files():
 @mark.parametrize(
     ("update_yaml", "expected"),
     [
-        ("x: !extend [!replace {v: !include [include.yaml]}]", [{"v": {"z": "update"}}]),
-        ("x: !replace {v: !include [include.yaml]}", {"v": {"z": "update"}}),
+        ("x: !extend [!replace {y: !include [include.yaml]}]", [{"y": {"z": "update"}}]),
+        ("x: !replace {y: !include [include.yaml]}", {"y": {"z": "update"}}),
     ],
 )
 def test_yaml_include_in_replacement(expected, tmp_path, update_yaml):
