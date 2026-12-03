@@ -398,9 +398,10 @@ def test_config_base__obj_update_from_immutatble():
     assert config["foo"] is not config2["foo"]  # ensure the link is broken
 
 
-def test_config_base__obj_update_from_preserves_aliases():
+@mark.parametrize("text", ["x: &d {val: 1}\ny: *d", "x: &d !replace {val: 1}\ny: *d"])
+def test_config_base__obj_update_from_preserves_aliases(text):
     config = YAMLConfig({})
-    config.update_from(yaml.load("x: &d {val: 1}\ny: *d", Loader=uw_yaml_loader()))
+    config.update_from(yaml.load(text, Loader=uw_yaml_loader()))
     config.update_from({"x": {"val": 2}})
     assert config == {"x": {"val": 2}, "y": {"val": 2}}
     assert config["x"] is config["y"]
@@ -419,6 +420,14 @@ def test_config_base__obj_update_from_preserves_aliases():
 def test_config_base__replace(expected, text):
     value = yaml.load(text, Loader=uw_yaml_loader())
     assert _replace(value) == expected
+
+
+def test_config_base__replace_aliased_tags():
+    value = yaml.load("{a: &x !replace {v: 1}, b: *x, c: [*x]}", Loader=uw_yaml_loader())
+    replaced = _replace(value)
+    assert isinstance(replaced, dict)
+    assert replaced == {"a": {"v": 1}, "b": {"v": 1}, "c": [{"v": 1}]}
+    assert replaced["a"] is replaced["b"] is replaced["c"][0]
 
 
 def test_config_base__replace_other_tags():

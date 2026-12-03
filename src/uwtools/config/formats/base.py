@@ -315,7 +315,7 @@ class Config(ABC, UserDict):
                     case (UWYAMLExtend(), list()):
                         if isinstance(new.node, yaml.SequenceNode):
                             items = new.loader_type("").construct_sequence(new.node, deep=True)
-                            old.extend(_replace(val) for val in items)
+                            old.extend(_replace(val, replaced) for val in items)
                         else:
                             nodeid = getattr(new.node, "id", None)
                             assert nodeid in ("mapping", "scalar")
@@ -329,26 +329,34 @@ class Config(ABC, UserDict):
                     case (UWYAMLExtend(), object()):
                         error("found no sequence to extend", nextkeys)
                     case _:
-                        dst[key] = _replace(new)
+                        dst[key] = _replace(new, replaced)
 
+        # Replacement values by tag identity, so that aliased tags yield one shared value:
+        replaced: dict[int, object] = {}
         update(deepcopy(src.data if isinstance(src, UserDict) else src), self.data)
 
 
-def _replace(value: object) -> object:
+def _replace(value: object, replaced: dict[int, object] | None = None) -> object:
     """
     Unwrap replacement tags in place in the update copy to preserve container metadata.
+
+    :param value: The value possibly containing replacement tags.
+    :param replaced: Replacement values already computed, keyed by tag identity.
     """
+    replaced = {} if replaced is None else replaced
     match value:
         case UWYAMLReplace():
-            return _replace(value.replacement)
+            if id(value) not in replaced:
+                replaced[id(value)] = _replace(value.replacement, replaced)
+            return replaced[id(value)]
         case dict():
             for key, val in value.items():
-                replacement = _replace(val)
+                replacement = _replace(val, replaced)
                 if replacement is not val:
                     value[key] = replacement
         case list():
             for index, val in enumerate(value):
-                replacement = _replace(val)
+                replacement = _replace(val, replaced)
                 if replacement is not val:
                     value[index] = replacement
     return value
