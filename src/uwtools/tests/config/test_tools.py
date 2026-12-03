@@ -564,11 +564,11 @@ def test_config_tools_compose__split_anchor_alias_bad_duplicate_anchor(compose_a
         (YAMLConfig, FORMAT.yaml),
     ],
 )
-def test_config_tools_config_tools_format_to_config(cfgtype, fmt):
+def test_config_tools_format_to_config(cfgtype, fmt):
     assert tools.format_to_config(fmt) is cfgtype
 
 
-def test_config_tools_config_tools_format_to_config__fail():
+def test_config_tools_format_to_config__fail():
     with raises(UWConfigError):
         tools.format_to_config("no-such-config-type")
 
@@ -1213,7 +1213,7 @@ def test_config_tools_realize__values_needed_yaml(uwcaplog):
         ),
     ],
 )
-def test_config_tools_replace_recursive(config, expected, operation, tmp_path, update):
+def test_config_tools__replace_recursive(config, expected, operation, tmp_path, update):
     update_config = tmp_path / "update.yaml"
     update_config.write_text(update)
     if operation == "realize":
