@@ -331,24 +331,26 @@ class Config(ABC, UserDict):
                     case _:
                         dst[key] = _replace(new, replaced)
 
-        # Replacement values by tag identity, so that aliased tags yield one shared value:
-        replaced: dict[int, object] = {}
+        # Keep each tag alive in the identity cache so its ID cannot be reused during the update.
+        replaced: dict[int, tuple[UWYAMLReplace, object]] = {}
         update(deepcopy(src.data if isinstance(src, UserDict) else src), self.data)
 
 
-def _replace(value: object, replaced: dict[int, object] | None = None) -> object:
+def _replace(
+    value: object, replaced: dict[int, tuple[UWYAMLReplace, object]] | None = None
+) -> object:
     """
     Unwrap replacement tags in place in the update copy to preserve container metadata.
 
     :param value: The value possibly containing replacement tags.
-    :param replaced: Replacement values already computed, keyed by tag identity.
+    :param replaced: Tags and their computed replacements, keyed by tag identity.
     """
     replaced = {} if replaced is None else replaced
     match value:
         case UWYAMLReplace():
             if id(value) not in replaced:
-                replaced[id(value)] = _replace(value.replacement, replaced)
-            return replaced[id(value)]
+                replaced[id(value)] = (value, _replace(value.replacement, replaced))
+            return replaced[id(value)][1]
         case dict():
             for key, val in value.items():
                 replacement = _replace(val, replaced)

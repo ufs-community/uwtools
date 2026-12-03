@@ -8,6 +8,7 @@ from datetime import datetime
 from textwrap import dedent
 from typing import cast
 from unittest.mock import patch
+from weakref import ref
 
 import yaml
 from pytest import fixture, mark, raises
@@ -15,7 +16,7 @@ from pytest import fixture, mark, raises
 from uwtools.config import tools
 from uwtools.config.formats.base import Config, _replace
 from uwtools.config.formats.yaml import YAMLConfig
-from uwtools.config.support import UWYAMLConvert, depth, uw_yaml_loader
+from uwtools.config.support import UWYAMLConvert, UWYAMLReplace, depth, uw_yaml_loader
 from uwtools.exceptions import UWConfigError
 from uwtools.tests.support import fixture_path
 from uwtools.utils.file import FORMAT, readable
@@ -428,6 +429,25 @@ def test_config_base__replace_aliased_tags():
     assert isinstance(replaced, dict)
     assert replaced == {"a": {"v": 1}, "b": {"v": 1}, "c": [{"v": 1}]}
     assert replaced["a"] is replaced["b"] is replaced["c"][0]
+
+
+def test_config_base__replace_distinct_equal_tags():
+    first = yaml.load("!replace {v: 1}", Loader=uw_yaml_loader())
+    second = UWYAMLReplace(first.loader_type(""), first.node)
+    assert first == second
+    replaced = _replace([first, second])
+    assert isinstance(replaced, list)
+    assert replaced == [{"v": 1}, {"v": 1}]
+    assert replaced[0] is not replaced[1]
+
+
+def test_config_base__replace_keeps_cached_tag_alive():
+    values = yaml.load("[!replace 42]", Loader=uw_yaml_loader())
+    tag_ref = ref(values[0])
+    cache: dict[int, tuple[UWYAMLReplace, object]] = {}
+    assert _replace(values, cache) == [42]
+    assert tag_ref() is not None
+    assert cache[id(tag_ref())] == (tag_ref(), 42)
 
 
 def test_config_base__replace_other_tags():
