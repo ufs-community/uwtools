@@ -28,7 +28,6 @@ class _UWYAMLDumper(yaml.Dumper):
         return True
 
     def serialize_node(self, node: yaml.Node, parent: yaml.Node | None, index: object) -> None:
-        # Work at the node level so scalars inside tagged mappings and sequences are handled too.
         if isinstance(node, yaml.ScalarNode) and node.tag in UWYAMLReplace.TAGS:
             node.tag = self.resolve(yaml.ScalarNode, node.value, (node.style is None, False))
         super().serialize_node(node, parent, index)
