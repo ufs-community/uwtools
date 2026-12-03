@@ -279,6 +279,16 @@ def test_config_tools_compose__fmt_ini_nml_2x(configclass, fmt, logged, tmp_path
     assert configclass(outpath) == configclass(expected)
 
 
+def test_config_tools_compose__fmt_nml_array_indices(tmp_path):
+    base = tmp_path / "base.nml"
+    update = tmp_path / "update.nml"
+    output = tmp_path / "output.nml"
+    base.write_text("&a k=1 /\n")
+    update.write_text("&b v(5:6)=10,11 /\n")
+    tools.compose(configs=[base, update], output_file=output, realize=False)
+    assert "v(5:6) = 10, 11" in output.read_text()
+
+
 def test_config_tools_compose__fmt_sh_2x(logged, tmp_path):
     d = {"foo": 1, "bar": 2}
     u = {"foo": 3, "baz": 4}

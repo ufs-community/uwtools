@@ -339,17 +339,22 @@ class Config(ABC, UserDict):
 
 def _replace(value: object) -> object:
     """
-    Recursively unwrap replacement tags without merging values or processing other tags.
+    Unwrap replacement tags in place in the update copy to preserve container metadata.
     """
     match value:
         case UWYAMLReplace():
             return _replace(value.replacement)
         case dict():
-            return {key: _replace(val) for key, val in value.items()}
+            for key, val in value.items():
+                replacement = _replace(val)
+                if replacement is not val:
+                    value[key] = replacement
         case list():
-            return [_replace(val) for val in value]
-        case _:
-            return value
+            for index, val in enumerate(value):
+                replacement = _replace(val)
+                if replacement is not val:
+                    value[index] = replacement
+    return value
 
 
 def _to_dict(x: dict | Namelist) -> dict:
