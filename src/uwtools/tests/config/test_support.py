@@ -4,7 +4,9 @@ Tests for uwtools.config.jinja2 module.
 
 from collections import OrderedDict
 from datetime import datetime, timedelta
+from io import StringIO
 from textwrap import dedent
+from unittest.mock import patch
 
 import f90nml  # type: ignore[import-untyped]
 import yaml
@@ -24,6 +26,15 @@ def loader():
 
 
 # Tests
+
+
+def test_UWYAMLDumper_serialize_node():
+    dumper = support._UWYAMLDumper(StringIO())
+    node = yaml.ScalarNode(tag="!replace", value="42")
+    with patch.object(yaml.Dumper, "serialize_node") as serialize:
+        dumper.serialize_node(node, None, None)
+    serialize.assert_called_once_with(node, None, None)
+    assert node.tag == "tag:yaml.org,2002:int"
 
 
 def test_config_support_add_yaml_representers():
@@ -317,3 +328,30 @@ class TestUWYAMLReplace:
         new = tmp_path / "new.yaml"
         c.dump(new)
         assert new.read_text().strip() == expected
+
+    @mark.parametrize(
+        ("scalar", "expected"),
+        [("", None), ("'42'", "42"), ("42", 42), ("true", True)],
+    )
+    def test_UWYAMLReplace_dump_scalar(self, expected, scalar, tmp_path):
+        source = tmp_path / "source.yaml"
+        source.write_text(f"x: !replace {scalar}")
+        update = YAMLConfig(source)
+        dumped = tmp_path / "dumped.yaml"
+        update.dump(dumped)
+        assert "!replace" not in dumped.read_text()
+        for config in (update, YAMLConfig(dumped)):
+            base = YAMLConfig({"x": {"old": 1}})
+            base.update_from(config)
+            assert base["x"] == expected
+            assert type(base["x"]) is type(expected)
+
+    def test_UWYAMLReplace_dump_scalar_nested(self, tmp_path):
+        source = tmp_path / "source.yaml"
+        source.write_text("x: !replace {items: !replace [!replace 42]}")
+        dumped = tmp_path / "dumped.yaml"
+        YAMLConfig(source).dump(dumped)
+        assert dumped.read_text().strip() == "x: !replace {items: !replace [42]}"
+        base = YAMLConfig({"x": {"old": 1}})
+        base.update_from(YAMLConfig(dumped))
+        assert base["x"] == {"items": [42]}

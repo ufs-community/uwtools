@@ -23,6 +23,17 @@ INCLUDE_TAG = "!include"
 YAMLKey = bool | float | int | str
 
 
+class _UWYAMLDumper(yaml.Dumper):
+    def ignore_aliases(self, _data: object) -> bool:
+        return True
+
+    def serialize_node(self, node: yaml.Node, parent: yaml.Node | None, index: object) -> None:
+        # Work at the node level so scalars inside tagged mappings and sequences are handled too.
+        if isinstance(node, yaml.ScalarNode) and node.tag in UWYAMLReplace.TAGS:
+            node.tag = self.resolve(yaml.ScalarNode, node.value, (node.style is None, False))
+        super().serialize_node(node, parent, index)
+
+
 class _UWYAMLLoader(yaml.SafeLoader):
     pass
 
@@ -150,14 +161,10 @@ def dict_to_yaml_str(d: dict, sort: bool = False) -> str:
     :param sort: Sort dict/mapping keys?
     """
 
-    class UWYAMLDumper(yaml.Dumper):
-        def ignore_aliases(self, _data: object) -> bool:
-            return True
-
     add_yaml_representers()
     return yaml.dump(
         d,
-        Dumper=UWYAMLDumper,
+        Dumper=_UWYAMLDumper,
         default_flow_style=False,
         indent=2,
         sort_keys=sort,
