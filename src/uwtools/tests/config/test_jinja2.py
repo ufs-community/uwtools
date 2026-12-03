@@ -15,7 +15,7 @@ from pytest import fixture, mark, raises
 
 from uwtools.config import jinja2
 from uwtools.config.jinja2 import J2Template
-from uwtools.config.support import UWYAMLConvert, UWYAMLRemove, uw_yaml_loader
+from uwtools.config.support import UWYAMLConvert, UWYAMLRemove, UWYAMLReplace, uw_yaml_loader
 
 # Fixtures
 
@@ -229,6 +229,23 @@ def test_config_jinja2_realize__remove(logged):
     val = {"a": {"b": {"c": "cherry", "d": remove}}}
     assert jinja2.realize(val=val, context={}) == {"a": {"b": {"c": "cherry"}}}
     assert logged("Removing value at: a.b.d")
+
+
+@mark.parametrize(
+    ("text", "expected"),
+    [
+        ("!replace 42", 42),
+        ("!replace '42'", "42"),
+        ("!replace '{{ n }}'", "88"),
+        ("!replace [1, '{{ n }}']", [1, "88"]),
+        ("!replace {a: '{{ n }}', b: !replace {c: '{{ n }}'}}", {"a": "88", "b": {"c": "88"}}),
+    ],
+)
+def test_config_jinja2_realize__replace(expected, logged, text):
+    val = yaml.load(text, Loader=uw_yaml_loader())
+    assert isinstance(val, UWYAMLReplace)
+    assert jinja2.realize(val=val, context={"n": 88}) == expected
+    assert logged("[realize] Replacing: !replace")
 
 
 def test_config_jinja2_realize__str_expression_rendered():

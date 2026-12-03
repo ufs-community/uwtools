@@ -838,6 +838,19 @@ def test_config_tools_realize__replace(config, expected, tmp_path, update):
     assert actual == expected
 
 
+@mark.parametrize(
+    ("output_format", "text", "expected"),
+    [
+        (FORMAT.sh, "c: !replace 42\nd: '{{ c + 1 }}'", {"c": 42, "d": "43"}),
+        (FORMAT.yaml, "x: 1\na: !replace {b: '{{ x }}'}", {"x": 1, "a": {"b": "1"}}),
+    ],
+)
+def test_config_tools_realize__replace_in_input_config(expected, output_format, text, tmp_path):
+    input_config = tmp_path / "input.yaml"
+    input_config.write_text(text)
+    assert tools.realize(input_config=input_config, output_format=output_format) == expected
+
+
 def test_config_tools_realize__field_table(tmp_path):
     """
     Test reading a YAML config object and generating a field file table.

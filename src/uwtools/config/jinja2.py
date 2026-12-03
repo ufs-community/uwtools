@@ -9,7 +9,7 @@ import re
 from datetime import UTC, datetime, timedelta
 from functools import cached_property
 from pathlib import Path
-from typing import Any, NoReturn
+from typing import Any, NoReturn, cast
 
 import yaml
 from jinja2 import Environment, FileSystemLoader, StrictUndefined, Undefined, meta
@@ -166,6 +166,9 @@ def realize(
         report(val.value)
         val.value = _realize_render(val.value, context, local)
         rendered = val
+    elif isinstance(val, UWYAMLReplace):
+        realize_debug("Replacing", val)
+        rendered = realize(cast("_ConfigVal", val.replacement), context, local, keys)
     else:
         realize_debug("Accepting", val)
         rendered = val

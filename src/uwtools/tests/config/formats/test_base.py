@@ -398,6 +398,14 @@ def test_config_base__obj_update_from_immutatble():
     assert config["foo"] is not config2["foo"]  # ensure the link is broken
 
 
+def test_config_base__obj_update_from_preserves_aliases():
+    config = YAMLConfig({})
+    config.update_from(yaml.load("x: &d {val: 1}\ny: *d", Loader=uw_yaml_loader()))
+    config.update_from({"x": {"val": 2}})
+    assert config == {"x": {"val": 2}, "y": {"val": 2}}
+    assert config["x"] is config["y"]
+
+
 @mark.parametrize(
     ("text", "expected"),
     [
