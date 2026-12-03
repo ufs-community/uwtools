@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from types import SimpleNamespace as ns
-from typing import TYPE_CHECKING, NoReturn
+from typing import TYPE_CHECKING, NoReturn, cast
 
 import yaml
 from yaml.constructor import ConstructorError
@@ -133,7 +133,12 @@ class YAMLConfig(Config):
         """
         A loader with all UW constructors added.
         """
-        loader = uw_yaml_loader()
+        # Use a per-config loader class so !include stays bound to this config instance.
+        base_loader = uw_yaml_loader()
+        loader = cast(
+            "type[yaml.SafeLoader]",
+            type("YAMLConfigLoader", (base_loader,), {}),
+        )
         loader.add_constructor(INCLUDE_TAG, self._yaml_include)
         return loader
 

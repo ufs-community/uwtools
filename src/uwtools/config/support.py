@@ -177,7 +177,8 @@ class UWYAMLTag:
     A base class for custom UW YAML tags.
     """
 
-    def __init__(self, _: yaml.SafeLoader, node: yaml.nodes.Node) -> None:
+    def __init__(self, loader: yaml.SafeLoader, node: yaml.nodes.Node) -> None:
+        self.loader_type = type(loader)
         self.node = node
         self.tag: str = node.tag
         self.value: str = node.value
@@ -255,7 +256,7 @@ class UWYAMLConvert(UWYAMLTaggedStr):
 
         :raises: Appropriate exception if the value cannot be represented as the required type.
         """
-        load_as = lambda t, v: t(yaml.load(v, Loader=uw_yaml_loader()))
+        load_as = lambda t, v: t(yaml.load(v, Loader=self.loader_type))
         converters: list[Callable[..., UWYAMLConvert.TaggedValT]] = [
             partial(load_as, bool),  # !bool
             to_datetime,  # !datetime
@@ -311,7 +312,7 @@ class UWYAMLReplace(UWYAMLTag):
         """
         Return the tagged value, constructed as if it had not been tagged.
         """
-        loader = uw_yaml_loader()("")
+        loader = self.loader_type("")
         node = copy(self.node)
         match node:
             case yaml.MappingNode():

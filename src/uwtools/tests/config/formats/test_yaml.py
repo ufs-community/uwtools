@@ -99,6 +99,28 @@ def test_yaml_include_files():
     assert cfgobj["reverse_files"]["vegetable"] == "eggplant"
 
 
+@mark.parametrize(
+    ("update_yaml", "expected"),
+    [
+        ("x: !extend [!replace {v: !include [local.yaml]}]", [{"v": {"origin": "update"}}]),
+        ("x: !replace {v: !include [local.yaml]}", {"v": {"origin": "update"}}),
+    ],
+)
+def test_yaml_include_in_replacement(expected, tmp_path, update_yaml):
+    for name in ("base", "update"):
+        directory = tmp_path / name
+        directory.mkdir()
+        (directory / "local.yaml").write_text(f"origin: {name}")
+    update_path = tmp_path / "update" / "config.yaml"
+    update_path.write_text(update_yaml)
+    update = YAMLConfig(update_path)
+    base_path = tmp_path / "base" / "config.yaml"
+    base_path.write_text("x: []")
+    base = YAMLConfig(base_path)
+    base.update_from(update)
+    assert base["x"] == expected
+
+
 def test_yaml_simple(tmp_path):
     """
     Test that YAML load, update, and dump work with a basic YAML file.

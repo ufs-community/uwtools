@@ -23,7 +23,6 @@ from uwtools.config.support import (
     dict_to_yaml_str,
     from_od,
     log_and_error,
-    uw_yaml_loader,
 )
 from uwtools.exceptions import UWConfigError
 from uwtools.logging import INDENT, MSGWIDTH, log
@@ -315,7 +314,7 @@ class Config(ABC, UserDict):
                         update(new, old, nextkeys)
                     case (UWYAMLExtend(), list()):
                         if isinstance(new.node, yaml.SequenceNode):
-                            items = uw_yaml_loader()("").construct_sequence(new.node, deep=True)
+                            items = new.loader_type("").construct_sequence(new.node, deep=True)
                             old.extend(_replace(val) for val in items)
                         else:
                             nodeid = getattr(new.node, "id", None)
