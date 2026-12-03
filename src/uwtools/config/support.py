@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import math
 from collections import OrderedDict
-from copy import deepcopy
+from copy import copy, deepcopy
 from datetime import datetime, timedelta
 from functools import cache, partial
 from importlib import import_module
@@ -21,6 +21,16 @@ if TYPE_CHECKING:
 
 INCLUDE_TAG = "!include"
 YAMLKey = bool | float | int | str
+
+
+class _UWYAMLDumper(yaml.Dumper):
+    def ignore_aliases(self, _data: object) -> bool:
+        return True
+
+    def serialize_node(self, node: yaml.Node, parent: yaml.Node | None, index: object) -> None:
+        if isinstance(node, yaml.ScalarNode) and node.tag in UWYAMLReplace.TAGS:
+            node.tag = self.resolve(yaml.ScalarNode, node.value, (node.style is None, False))
+        super().serialize_node(node, parent, index)
 
 
 class _UWYAMLLoader(yaml.SafeLoader):
@@ -76,7 +86,7 @@ def add_yaml_representers() -> None:
         ),
     )
     yaml.add_representer(timedelta, timedelta2str)
-    for tag_class in [UWYAMLConvert, UWYAMLExtend, UWYAMLGlob, UWYAMLRemove]:
+    for tag_class in [UWYAMLConvert, UWYAMLExtend, UWYAMLGlob, UWYAMLRemove, UWYAMLReplace]:
         yaml.add_representer(tag_class, tag_class.represent)
 
 
@@ -136,7 +146,7 @@ def uw_yaml_loader() -> type[yaml.SafeLoader]:
     A loader with basic UW constructors added.
     """
     loader = _UWYAMLLoader
-    for tag_class in (UWYAMLConvert, UWYAMLExtend, UWYAMLGlob, UWYAMLRemove):
+    for tag_class in (UWYAMLConvert, UWYAMLExtend, UWYAMLGlob, UWYAMLRemove, UWYAMLReplace):
         for tag in tag_class.TAGS:
             loader.add_constructor(tag, tag_class)
     return loader
@@ -150,14 +160,10 @@ def dict_to_yaml_str(d: dict, sort: bool = False) -> str:
     :param sort: Sort dict/mapping keys?
     """
 
-    class UWYAMLDumper(yaml.Dumper):
-        def ignore_aliases(self, _data: object) -> bool:
-            return True
-
     add_yaml_representers()
     return yaml.dump(
         d,
-        Dumper=UWYAMLDumper,
+        Dumper=_UWYAMLDumper,
         default_flow_style=False,
         indent=2,
         sort_keys=sort,
@@ -170,7 +176,8 @@ class UWYAMLTag:
     A base class for custom UW YAML tags.
     """
 
-    def __init__(self, _: yaml.SafeLoader, node: yaml.nodes.Node) -> None:
+    def __init__(self, loader: yaml.SafeLoader, node: yaml.nodes.Node) -> None:
+        self.loader_type = type(loader)
         self.node = node
         self.tag: str = node.tag
         self.value: str = node.value
@@ -248,7 +255,7 @@ class UWYAMLConvert(UWYAMLTaggedStr):
 
         :raises: Appropriate exception if the value cannot be represented as the required type.
         """
-        load_as = lambda t, v: t(yaml.load(v, Loader=uw_yaml_loader()))
+        load_as = lambda t, v: t(yaml.load(v, Loader=self.loader_type))
         converters: list[Callable[..., UWYAMLConvert.TaggedValT]] = [
             partial(load_as, bool),  # !bool
             to_datetime,  # !datetime
@@ -290,3 +297,29 @@ class UWYAMLRemove(UWYAMLTag):
     """
 
     TAGS = ("!remove",)
+
+
+class UWYAMLReplace(UWYAMLTag):
+    """
+    Support for a YAML tag that replaces, rather than merges with, a value.
+    """
+
+    TAGS = ("!replace",)
+
+    @property
+    def replacement(self) -> object:
+        """
+        Return the tagged value, constructed as if it had not been tagged.
+        """
+        loader = self.loader_type("")
+        node = copy(self.node)
+        match node:
+            case yaml.MappingNode():
+                node.tag = loader.DEFAULT_MAPPING_TAG
+            case yaml.SequenceNode():
+                node.tag = loader.DEFAULT_SEQUENCE_TAG
+            case yaml.ScalarNode(style=None):  # plain scalar: infer type from text, e.g. 42 -> int
+                node.tag = loader.resolve(yaml.ScalarNode, node.value, implicit=(True, False))
+            case _:  # quoted scalar: always a string
+                node.tag = loader.DEFAULT_SCALAR_TAG
+        return loader.construct_object(node, deep=True)

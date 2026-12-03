@@ -18,11 +18,11 @@ from uwtools.config.support import (
     INCLUDE_TAG,
     UWYAMLConvert,
     UWYAMLExtend,
+    UWYAMLReplace,
     depth,
     dict_to_yaml_str,
     from_od,
     log_and_error,
-    uw_yaml_loader,
 )
 from uwtools.exceptions import UWConfigError
 from uwtools.logging import INDENT, MSGWIDTH, log
@@ -314,7 +314,8 @@ class Config(ABC, UserDict):
                         update(new, old, nextkeys)
                     case (UWYAMLExtend(), list()):
                         if isinstance(new.node, yaml.SequenceNode):
-                            old.extend(uw_yaml_loader()("").construct_sequence(new.node))
+                            items = new.loader_type("").construct_sequence(new.node, deep=True)
+                            old.extend(_replace(val, replaced) for val in items)
                         else:
                             nodeid = getattr(new.node, "id", None)
                             assert nodeid in ("mapping", "scalar")
@@ -328,9 +329,39 @@ class Config(ABC, UserDict):
                     case (UWYAMLExtend(), object()):
                         error("found no sequence to extend", nextkeys)
                     case _:
-                        dst[key] = new
+                        dst[key] = _replace(new, replaced)
 
+        # Keep each tag alive in the identity cache so its ID cannot be reused during the update.
+        replaced: dict[int, tuple[UWYAMLReplace, object]] = {}
         update(deepcopy(src.data if isinstance(src, UserDict) else src), self.data)
+
+
+def _replace(
+    value: object, replaced: dict[int, tuple[UWYAMLReplace, object]] | None = None
+) -> object:
+    """
+    Unwrap replacement tags in place in the update copy to preserve container metadata.
+
+    :param value: The value possibly containing replacement tags.
+    :param replaced: Tags and their computed replacements, keyed by tag identity.
+    """
+    replaced = {} if replaced is None else replaced
+    match value:
+        case UWYAMLReplace():
+            if id(value) not in replaced:
+                replaced[id(value)] = (value, _replace(value.replacement, replaced))
+            return replaced[id(value)][1]
+        case dict():
+            for key, val in value.items():
+                replacement = _replace(val, replaced)
+                if replacement is not val:
+                    value[key] = replacement
+        case list():
+            for index, val in enumerate(value):
+                replacement = _replace(val, replaced)
+                if replacement is not val:
+                    value[index] = replacement
+    return value
 
 
 def _to_dict(x: dict | Namelist) -> dict:

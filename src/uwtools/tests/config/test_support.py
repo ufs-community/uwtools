@@ -4,7 +4,9 @@ Tests for uwtools.config.jinja2 module.
 
 from collections import OrderedDict
 from datetime import datetime, timedelta
+from io import StringIO
 from textwrap import dedent
+from unittest.mock import patch
 
 import f90nml  # type: ignore[import-untyped]
 import yaml
@@ -26,6 +28,15 @@ def loader():
 # Tests
 
 
+def test__UWYAMLDumper_serialize_node():
+    dumper = support._UWYAMLDumper(StringIO())
+    node = yaml.ScalarNode(tag="!replace", value="42")
+    with patch.object(yaml.Dumper, "serialize_node") as serialize:
+        dumper.serialize_node(node, None, None)
+    serialize.assert_called_once_with(node, None, None)
+    assert node.tag == "tag:yaml.org,2002:int"
+
+
 def test_config_support_add_yaml_representers():
     support.add_yaml_representers()
     representers = yaml.Dumper.yaml_representers
@@ -36,6 +47,7 @@ def test_config_support_add_yaml_representers():
         support.UWYAMLConvert,
         support.UWYAMLGlob,
         support.UWYAMLRemove,
+        support.UWYAMLReplace,
         timedelta,
     ]:
         assert x in representers
@@ -157,7 +169,7 @@ class TestUWYAMLConvert:
             ("!list", [1, 2], "list"),
         ],
     )
-    def test_UWYAMLConvert_bad_non_str(self, loader, tag, val, val_type):
+    def test_UWYAMLConvert__bad_non_str(self, loader, tag, val, val_type):
         with raises(UWConfigError) as e:
             support.UWYAMLConvert(loader, yaml.ScalarNode(tag=tag, value=val))
         msg = "Value tagged %s must be type 'str' (not '%s') in: %s %s"
@@ -168,58 +180,58 @@ class TestUWYAMLConvert:
     # by the tag.
 
     @mark.parametrize(("value", "expected"), [("False", False), ("True", True)])
-    def test_UWYAMLConvert_bool_values(self, expected, loader, value):
+    def test_UWYAMLConvert__bool_values(self, expected, loader, value):
         ts = support.UWYAMLConvert(loader, yaml.ScalarNode(tag="!bool", value=value))
         assert ts.converted == expected
 
-    def test_UWYAMLConvert_datetime_no(self, loader):
+    def test_UWYAMLConvert__datetime_no(self, loader):
         ts = support.UWYAMLConvert(loader, yaml.ScalarNode(tag="!datetime", value="foo"))
         with raises(UWConfigError, match="Invalid isoformat string"):
             assert ts.converted
 
-    def test_UWYAMLConvert_datetime_ok(self, loader, utc):
+    def test_UWYAMLConvert__datetime_ok(self, loader, utc):
         ts = support.UWYAMLConvert(
             loader, yaml.ScalarNode(tag="!datetime", value="2024-08-09 12:22:42")
         )
         assert ts.converted == utc(2024, 8, 9, 12, 22, 42)
         self.comp(ts, "!datetime '2024-08-09 12:22:42'")
 
-    def test_UWYAMLConvert_dict_no(self, loader):
+    def test_UWYAMLConvert__dict_no(self, loader):
         ts = support.UWYAMLConvert(loader, yaml.ScalarNode(tag="!dict", value="42"))
         with raises(TypeError):
             assert ts.converted
 
-    def test_UWYAMLConvert_dict_ok(self, loader):
+    def test_UWYAMLConvert__dict_ok(self, loader):
         ts = support.UWYAMLConvert(loader, yaml.ScalarNode(tag="!dict", value="{a0: 0,a1: 1,}"))
         assert ts.converted == {"a0": 0, "a1": 1}
         self.comp(ts, "!dict '{a0: 0,a1: 1,}'")
 
-    def test_UWYAMLConvert_float_no(self, loader):
+    def test_UWYAMLConvert__float_no(self, loader):
         ts = support.UWYAMLConvert(loader, yaml.ScalarNode(tag="!float", value="foo"))
         with raises(ValueError, match="could not convert string to float"):
             assert ts.converted
 
-    def test_UWYAMLConvert_float_ok(self, loader):
+    def test_UWYAMLConvert__float_ok(self, loader):
         ts = support.UWYAMLConvert(loader, yaml.ScalarNode(tag="!float", value="3.14"))
         assert ts.converted == 3.14
         self.comp(ts, "!float '3.14'")
 
-    def test_UWYAMLConvert_int_no(self, loader):
+    def test_UWYAMLConvert__int_no(self, loader):
         ts = support.UWYAMLConvert(loader, yaml.ScalarNode(tag="!int", value="foo"))
         with raises(ValueError, match="invalid literal"):
             assert ts.converted
 
-    def test_UWYAMLConvert_int_ok(self, loader):
+    def test_UWYAMLConvert__int_ok(self, loader):
         ts = support.UWYAMLConvert(loader, yaml.ScalarNode(tag="!int", value="42"))
         assert ts.converted == 42
         self.comp(ts, "!int '42'")
 
-    def test_UWYAMLConvert_list_no(self, loader):
+    def test_UWYAMLConvert__list_no(self, loader):
         ts = support.UWYAMLConvert(loader, yaml.ScalarNode(tag="!list", value="null"))
         with raises(TypeError):
             assert ts.converted
 
-    def test_UWYAMLConvert_list_ok(self, loader):
+    def test_UWYAMLConvert__list_ok(self, loader):
         ts = support.UWYAMLConvert(loader, yaml.ScalarNode(tag="!list", value="[1,2,3,]"))
         assert ts.converted == [1, 2, 3]
         self.comp(ts, "!list '[1,2,3,]'")
@@ -273,7 +285,7 @@ class TestUWYAMLRemove:
         assert repr(node) == "!remove"
         assert str(node) == "!remove"
 
-    def test_UWYAMLRemove_dump(self, tmp_path):
+    def test_UWYAMLRemove__dump(self, tmp_path):
         expected = "ns: !remove [1, 2, 3]"
         old = tmp_path / "old.yaml"
         old.write_text(expected)
@@ -281,3 +293,65 @@ class TestUWYAMLRemove:
         new = tmp_path / "new.yaml"
         c.dump(new)
         assert new.read_text().strip() == expected
+
+
+class TestUWYAMLReplace:
+    """
+    Tests for class uwtools.config.support.UWYAMLReplace.
+    """
+
+    def test_UWYAMLReplace(self, loader):
+        node = support.UWYAMLReplace(loader, yaml.ScalarNode(tag="!replace", value=""))
+        assert repr(node) == "!replace"
+        assert str(node) == "!replace"
+
+    def test_UWYAMLReplace__dump(self, tmp_path):
+        expected = "a: !replace {b: 1}"
+        old = tmp_path / "old.yaml"
+        old.write_text(expected)
+        c = YAMLConfig(old)
+        new = tmp_path / "new.yaml"
+        c.dump(new)
+        assert new.read_text().strip() == expected
+
+    @mark.parametrize(
+        ("scalar", "expected"),
+        [("", None), ("'42'", "42"), ("42", 42), ("true", True)],
+    )
+    def test_UWYAMLReplace__dump_scalar(self, expected, scalar, tmp_path):
+        source = tmp_path / "source.yaml"
+        source.write_text(f"x: !replace {scalar}")
+        update = YAMLConfig(source)
+        dumped = tmp_path / "dumped.yaml"
+        update.dump(dumped)
+        assert "!replace" not in dumped.read_text()
+        for config in (update, YAMLConfig(dumped)):
+            base = YAMLConfig({"x": {"old": 1}})
+            base.update_from(config)
+            assert base["x"] == expected
+            assert type(base["x"]) is type(expected)
+
+    def test_UWYAMLReplace__dump_scalar_nested(self, tmp_path):
+        source = tmp_path / "source.yaml"
+        source.write_text("x: !replace {items: !replace [!replace 42]}")
+        dumped = tmp_path / "dumped.yaml"
+        YAMLConfig(source).dump(dumped)
+        assert dumped.read_text().strip() == "x: !replace {items: !replace [42]}"
+        base = YAMLConfig({"x": {"old": 1}})
+        base.update_from(YAMLConfig(dumped))
+        assert base["x"] == {"items": [42]}
+
+    @mark.parametrize(
+        ("text", "expected"),
+        [
+            ("!replace", None),
+            ("!replace 42", 42),
+            ("!replace '42'", "42"),
+            ("!replace [1, {a: 2}]", [1, {"a": 2}]),
+            ("!replace {a: {b: [1, 2]}}", {"a": {"b": [1, 2]}}),
+        ],
+    )
+    def test_UWYAMLReplace__replacement(self, expected, text):
+        node = yaml.load(text, Loader=support.uw_yaml_loader())
+        assert isinstance(node, support.UWYAMLReplace)
+        assert node.replacement == expected

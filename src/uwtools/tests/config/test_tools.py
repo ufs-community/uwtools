@@ -27,6 +27,29 @@ from uwtools.tests.support import compare_files, fixture_path
 from uwtools.utils.file import _stdinproxy as stdinproxy
 from uwtools.utils.file import writable
 
+REPLACE_RECURSIVE_CASES = [
+    ({}, "outer: {inner: !replace {x: 1}}", {"outer": {"inner": {"x": 1}}}),
+    ({"outer": 42}, "outer: {inner: !replace {x: 1}}", {"outer": {"inner": {"x": 1}}}),
+    (
+        {"outer": {"inner": {"old": 2}, "keep": 3}},
+        "outer: {inner: !replace {x: 1}}",
+        {"outer": {"inner": {"x": 1}, "keep": 3}},
+    ),
+    (
+        {"outer": {"inner": {"old": 2}, "keep": 3}},
+        "outer: !replace {inner: !replace {x: 1}}",
+        {"outer": {"inner": {"x": 1}}},
+    ),
+    ({"outer": []}, "outer: [!replace 42]", {"outer": [42]}),
+    ({"outer": [0]}, "outer: !replace [!replace {x: 1}]", {"outer": [{"x": 1}]}),
+    ({"outer": [0]}, "outer: !extend [!replace {x: 1}]", {"outer": [0, {"x": 1}]}),
+    (
+        {"outer": [0]},
+        "outer: !extend [{x: !replace 42}, [1, 2]]",
+        {"outer": [0, {"x": 42}, [1, 2]]},
+    ),
+]
+
 # Fixtures
 
 
@@ -279,6 +302,16 @@ def test_config_tools_compose__fmt_ini_nml_2x(configclass, fmt, logged, tmp_path
     assert configclass(outpath) == configclass(expected)
 
 
+def test_config_tools_compose__fmt_nml_array_indices(tmp_path):
+    base = tmp_path / "base.nml"
+    update = tmp_path / "update.nml"
+    output = tmp_path / "output.nml"
+    base.write_text("&a k=1 /\n")
+    update.write_text("&b v(5:6)=10,11 /\n")
+    tools.compose(configs=[base, update], output_file=output, realize=False)
+    assert "v(5:6) = 10, 11" in output.read_text()
+
+
 def test_config_tools_compose__fmt_sh_2x(logged, tmp_path):
     d = {"foo": 1, "bar": 2}
     u = {"foo": 3, "baz": 4}
@@ -516,6 +549,17 @@ def test_config_tools_compose__realize(realize, tmp_path, utc):
         assert config["validtime"].tagged_string == "!datetime '{{ cycle + leadtime }}'"
 
 
+@mark.parametrize("realize", [False, True])
+@mark.parametrize(("config", "update", "expected"), REPLACE_RECURSIVE_CASES)
+def test_config_tools_compose__replace_recursive(config, expected, realize, tmp_path, update):
+    update_config = tmp_path / "update.yaml"
+    update_config.write_text(update)
+    actual = tools.compose(
+        configs=[config, update_config], input_format=FORMAT.yaml, realize=realize
+    )
+    assert actual.data == expected
+
+
 def test_config_tools_compose__split_anchor_alias(compose_anchor_alias_assets):
     path_a, path_b, path_c, path_d = compose_anchor_alias_assets
     outpath = path_a.parent / "out.yaml"
@@ -554,11 +598,11 @@ def test_config_tools_compose__split_anchor_alias_bad_duplicate_anchor(compose_a
         (YAMLConfig, FORMAT.yaml),
     ],
 )
-def test_config_tools_config_tools_format_to_config(cfgtype, fmt):
+def test_config_tools_format_to_config(cfgtype, fmt):
     assert tools.format_to_config(fmt) is cfgtype
 
 
-def test_config_tools_config_tools_format_to_config__fail():
+def test_config_tools_format_to_config__fail():
     with raises(UWConfigError):
         tools.format_to_config("no-such-config-type")
 
@@ -983,6 +1027,52 @@ def test_config_tools_realize__remove_yaml_to_yaml_subtree(tmp_path):
         update_config=update_config,
         output_format=FORMAT.yaml,
     ) == {"a": {}}
+
+
+@mark.parametrize(
+    ("config", "update", "expected"),
+    [
+        ({"a": {"b": 1}}, "a: {c: 2}", {"a": {"b": 1, "c": 2}}),
+        ({"a": {"b": 1}}, "a: !replace {c: 2}", {"a": {"c": 2}}),
+        ({"a": {"b": {"c": 1}}}, "a: {b: !replace {d: {e: 2}}}", {"a": {"b": {"d": {"e": 2}}}}),
+        ({"a": {"b": 1}}, "a: !replace 42", {"a": 42}),
+        ({"a": {"b": 1}}, "a: !replace [1, 2]", {"a": [1, 2]}),
+        ({"a": 42}, "a: !replace {b: 1}", {"a": {"b": 1}}),
+        ({"a": [1, 2]}, "a: !replace [3]", {"a": [3]}),
+        ({"x": 42}, "a: !replace {b: 1}", {"a": {"b": 1}, "x": 42}),
+    ],
+)
+def test_config_tools_realize__replace(config, expected, tmp_path, update):
+    update_config = tmp_path / "update.yaml"
+    update_config.write_text(update)
+    actual = tools.realize(
+        input_config=YAMLConfig(config), update_config=update_config, output_format=FORMAT.yaml
+    )
+    assert actual == expected
+
+
+@mark.parametrize(
+    ("output_format", "text", "expected"),
+    [
+        (FORMAT.sh, "c: !replace 42\nd: '{{ c + 1 }}'", {"c": 42, "d": "43"}),
+        (FORMAT.yaml, "x: 1\na: !replace {b: '{{ x }}'}", {"x": 1, "a": {"b": "1"}}),
+        (FORMAT.yaml, "a: {d: '{{ c }}', c: !replace 42}", {"a": {"d": "42", "c": 42}}),
+    ],
+)
+def test_config_tools_realize__replace_in_input_config(expected, output_format, text, tmp_path):
+    input_config = tmp_path / "input.yaml"
+    input_config.write_text(text)
+    assert tools.realize(input_config=input_config, output_format=output_format) == expected
+
+
+@mark.parametrize(("config", "update", "expected"), REPLACE_RECURSIVE_CASES)
+def test_config_tools_realize__replace_recursive(config, expected, tmp_path, update):
+    update_config = tmp_path / "update.yaml"
+    update_config.write_text(update)
+    actual = tools.realize(
+        input_config=YAMLConfig(config), output_format=FORMAT.yaml, update_config=update_config
+    )
+    assert actual == expected
 
 
 def test_config_tools_realize__scalar_value(capsys):

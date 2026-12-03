@@ -9,7 +9,7 @@ import re
 from datetime import UTC, datetime, timedelta
 from functools import cached_property
 from pathlib import Path
-from typing import Any, NoReturn
+from typing import Any, NoReturn, cast
 
 import yaml
 from jinja2 import Environment, FileSystemLoader, StrictUndefined, Undefined, meta
@@ -20,6 +20,7 @@ from uwtools.config.support import (
     UWYAMLExtend,
     UWYAMLGlob,
     UWYAMLRemove,
+    UWYAMLReplace,
     format_to_config,
     uw_yaml_loader,
 )
@@ -40,6 +41,7 @@ _ConfigVal = (
     | UWYAMLExtend
     | UWYAMLGlob
     | UWYAMLRemove
+    | UWYAMLReplace
 )
 
 
@@ -164,6 +166,9 @@ def realize(
         report(val.value)
         val.value = _realize_render(val.value, context, local)
         rendered = val
+    elif isinstance(val, UWYAMLReplace):
+        realize_debug("Replacing", val)
+        rendered = realize(cast("_ConfigVal", val.replacement), context, local, keys)
     else:
         realize_debug("Accepting", val)
         rendered = val
@@ -455,6 +460,8 @@ def _update_context(context: dict, local: dict | None = None) -> dict:
                 return v.converted
             except Exception:  # noqa: BLE001
                 return nil
+        if isinstance(v, UWYAMLReplace):
+            return resolve(v.replacement)
         if isinstance(v, dict):
             return {k: Pending() if (r := resolve(x)) is nil else r for k, x in v.items()}
         if isinstance(v, list):

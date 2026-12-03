@@ -99,6 +99,31 @@ def test_yaml_include_files():
     assert cfgobj["reverse_files"]["vegetable"] == "eggplant"
 
 
+@mark.parametrize(
+    ("update_yaml", "expected"),
+    [
+        ("x: !extend [!replace {y: !include [include.yaml]}]", [{"y": {"z": "update"}}]),
+        ("x: !replace {y: !include [include.yaml]}", {"y": {"z": "update"}}),
+    ],
+)
+def test_yaml_include_in_replacement(expected, tmp_path, update_yaml):
+    # These tests enforce !include semantics in the context of a !replace-tagged value in an update
+    # config: A relative path to an included file is relative to the update config, not to the base
+    # config.
+    for name in ("base", "update"):
+        directory = tmp_path / name
+        directory.mkdir()
+        (directory / "include.yaml").write_text(f"z: {name}")
+    update_path = tmp_path / "update" / "update.yaml"
+    update_path.write_text(update_yaml)
+    update = YAMLConfig(update_path)
+    base_path = tmp_path / "base" / "config.yaml"
+    base_path.write_text("x: []")
+    base = YAMLConfig(base_path)
+    base.update_from(update)
+    assert base["x"] == expected
+
+
 def test_yaml_simple(tmp_path):
     """
     Test that YAML load, update, and dump work with a basic YAML file.

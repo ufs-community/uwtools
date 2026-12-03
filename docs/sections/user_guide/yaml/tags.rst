@@ -23,7 +23,7 @@ Or explicit:
    integer: !!int "3"
    float: !!float "3.14"
 
-**NB** Values tagged with UW YAML tags must be strings. Use quotes as necessary to ensure that they are.
+**NB** Values tagged with UW type-conversion tags (``!bool``, ``!datetime``, ``!dict``, ``!float``, ``!int``, ``!list``, and ``!timedelta``) must be strings. Use quotes as necessary to ensure that they are. Other custom tags have their own requirements, described below.
 
 ``!bool``
 ^^^^^^^^^
@@ -269,6 +269,54 @@ and ``update.yaml``:
 
    $ uw config realize -i input.yaml --update-file update.yaml --output-format yaml
    pi: 3.141
+
+``!replace``
+^^^^^^^^^^^^
+
+Replaces a value in a base config with the tagged value, instead of merging the two. By default, when a config is updated, mappings are merged recursively: Keys present only in the base config are retained, and keys present in the updating config are added or overwrite their base-config counterparts. For example, given ``input.yaml``:
+
+.. code-block:: yaml
+
+   values:
+     a: 1
+     b: 2
+
+and ``update.yaml``:
+
+.. code-block:: yaml
+
+   values:
+     b: 3
+     c: 4
+
+.. code-block:: text
+
+   $ uw config realize -i input.yaml --update-file update.yaml
+   values:
+     a: 1
+     b: 3
+     c: 4
+
+When the updating mapping is tagged ``!replace``, the base-config mapping is discarded and the tagged mapping is used in its place. For example, given the same ``input.yaml`` and this ``update.yaml``:
+
+.. code-block:: yaml
+
+   values: !replace
+     b: 3
+     c: 4
+
+.. code-block:: text
+
+   $ uw config realize -i input.yaml --update-file update.yaml
+   values:
+     b: 3
+     c: 4
+
+.. note::
+
+   * ``!replace`` may tag any kind of value: a mapping, a sequence, or a scalar.
+   * It only has an effect when applied via a second, updating config, either via ``uw config realize`` with ``--update-file`` / ``-u`` specified, as shown above, or via ``uw config compose``. Elsewhere, the tag is ignored and the tagged value is used as-is.
+   * The tag only changes behavior when both the base-config value and the tagged value are mappings. Otherwise, the result is the same as without the tag: The tagged value replaces any base-config value at the same key path, or is added if no such value exists. The tag may therefore be used defensively, when the kind of the value to be replaced is not known in advance.
 
 ``!timedelta``
 ^^^^^^^^^^^^^^

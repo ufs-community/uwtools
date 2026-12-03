@@ -64,6 +64,8 @@ class NMLConfig(Config):
         """
 
         def to_od(d: dict):
+            if isinstance(d, Namelist):
+                return d  # Preserve group metadata such as array start indices.
             return OrderedDict(
                 {key: to_od(val) if isinstance(val, dict) else val for key, val in d.items()}
             )

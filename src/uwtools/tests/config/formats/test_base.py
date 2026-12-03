@@ -8,14 +8,15 @@ from datetime import datetime
 from textwrap import dedent
 from typing import cast
 from unittest.mock import patch
+from weakref import ref
 
 import yaml
 from pytest import fixture, mark, raises
 
 from uwtools.config import tools
-from uwtools.config.formats.base import Config
+from uwtools.config.formats.base import Config, _replace
 from uwtools.config.formats.yaml import YAMLConfig
-from uwtools.config.support import depth, uw_yaml_loader
+from uwtools.config.support import UWYAMLConvert, UWYAMLReplace, depth, uw_yaml_loader
 from uwtools.exceptions import UWConfigError
 from uwtools.tests.support import fixture_path
 from uwtools.utils.file import FORMAT, readable
@@ -396,3 +397,62 @@ def test_config_base__obj_update_from_immutatble():
     assert config1["foo"] == 42
     assert config["foo"] == sub
     assert config["foo"] is not config2["foo"]  # ensure the link is broken
+
+
+@mark.parametrize("text", ["x: &d {val: 1}\ny: *d", "x: &d !replace {val: 1}\ny: *d"])
+def test_config_base__obj_update_from_preserves_aliases(text):
+    config = YAMLConfig({})
+    config.update_from(yaml.load(text, Loader=uw_yaml_loader()))
+    config.update_from({"x": {"val": 2}})
+    assert config == {"x": {"val": 2}, "y": {"val": 2}}
+    assert config["x"] is config["y"]
+
+
+@mark.parametrize(
+    ("text", "expected"),
+    [
+        ("42", 42),
+        ("!replace 42", 42),
+        ("{outer: {inner: !replace {x: 1}}}", {"outer": {"inner": {"x": 1}}}),
+        ("!replace {inner: !replace {x: 1}}", {"inner": {"x": 1}}),
+        ("[!replace 42, !replace {x: !replace [1, 2]}]", [42, {"x": [1, 2]}]),
+    ],
+)
+def test_config_base__replace(expected, text):
+    value = yaml.load(text, Loader=uw_yaml_loader())
+    assert _replace(value) == expected
+
+
+def test_config_base__replace_aliased_tags():
+    value = yaml.load("{a: &x !replace {v: 1}, b: *x, c: [*x]}", Loader=uw_yaml_loader())
+    replaced = _replace(value)
+    assert isinstance(replaced, dict)
+    assert replaced == {"a": {"v": 1}, "b": {"v": 1}, "c": [{"v": 1}]}
+    assert replaced["a"] is replaced["b"] is replaced["c"][0]
+
+
+def test_config_base__replace_distinct_equal_tags():
+    first = yaml.load("!replace {v: 1}", Loader=uw_yaml_loader())
+    second = UWYAMLReplace(first.loader_type(""), first.node)
+    assert first == second
+    replaced = _replace([first, second])
+    assert isinstance(replaced, list)
+    assert replaced == [{"v": 1}, {"v": 1}]
+    assert replaced[0] is not replaced[1]
+
+
+def test_config_base__replace_keeps_cached_tag_alive():
+    values = yaml.load("[!replace 42]", Loader=uw_yaml_loader())
+    tag_ref = ref(values[0])
+    cache: dict[int, tuple[UWYAMLReplace, object]] = {}
+    assert _replace(values, cache) == [42]
+    assert tag_ref() is not None
+    assert cache[id(tag_ref())] == (tag_ref(), 42)
+
+
+def test_config_base__replace_other_tags():
+    value = yaml.load("!replace {x: !int '{{ number }}'}", Loader=uw_yaml_loader())
+    replaced = _replace(value)
+    assert isinstance(replaced, dict)
+    assert isinstance(replaced["x"], UWYAMLConvert)
+    assert replaced["x"].value == "{{ number }}"
