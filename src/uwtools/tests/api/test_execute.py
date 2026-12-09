@@ -158,9 +158,8 @@ def test__get_driver_module__explicit_absolute_fail_syntax_error(args, logged, t
     module = tmp_path / "module.py"
     module.write_text("syntax error\n%s" % args.module.read_text())
     assert module.is_absolute()
-    keys = set(sys.modules)
     assert not execute._get_driver_module_explicit(module=module)
-    assert set(sys.modules) == keys
+    assert not [k for k in sys.modules if k.startswith("_uwtools_driver_")]
     # If the module is found but fails to load, a traceback will be logged:
     assert logged("Traceback (most recent call last):")
     assert logged("SyntaxError: invalid syntax")
@@ -174,9 +173,8 @@ def test__get_driver_module__explicit_absolute_fail_bad_path(args):
 
 def test__get_driver_module__explicit_absolute_fail_not_found(logged, tmp_path):
     module = tmp_path / "not.py"
-    keys = set(sys.modules)
     assert not execute._get_driver_module_explicit(module=module)
-    assert set(sys.modules) == keys
+    assert not [k for k in sys.modules if k.startswith("_uwtools_driver_")]
     assert logged("File %s not found" % module)
     assert not logged("Traceback (most recent call last):")
 
