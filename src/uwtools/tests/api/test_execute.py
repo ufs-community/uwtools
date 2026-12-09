@@ -158,8 +158,9 @@ def test__get_driver_module__explicit_absolute_fail_syntax_error(args, logged, t
     module = tmp_path / "module.py"
     module.write_text("syntax error\n%s" % args.module.read_text())
     assert module.is_absolute()
+    keys = set(sys.modules)
     assert not execute._get_driver_module_explicit(module=module)
-    assert module.stem not in sys.modules
+    assert set(sys.modules) == keys
     # If the module is found but fails to load, a traceback will be logged:
     assert logged("Traceback (most recent call last):")
     assert logged("SyntaxError: invalid syntax")
@@ -171,23 +172,20 @@ def test__get_driver_module__explicit_absolute_fail_bad_path(args):
     assert not execute._get_driver_module_explicit(module=module)
 
 
-@mark.parametrize("path", [None, "/some/other/path.py"])
-def test__get_driver_module__explicit_absolute_fail_name_in_use(args, logged, path):
-    existing = ModuleType(args.module.stem)
-    existing.__file__ = path
-    with patch.dict(sys.modules, {args.module.stem: existing}):
-        assert not execute._get_driver_module_explicit(module=args.module)
-        assert sys.modules[args.module.stem] is existing
-    assert logged(
-        "Cannot load module %s: Module name '%s' already in use" % (args.module, args.module.stem)
-    )
+def test__get_driver_module__explicit_absolute_fail_not_found(logged, tmp_path):
+    module = tmp_path / "not.py"
+    keys = set(sys.modules)
+    assert not execute._get_driver_module_explicit(module=module)
+    assert set(sys.modules) == keys
+    assert logged("File %s not found" % module)
+    assert not logged("Traceback (most recent call last):")
 
 
 def test__get_driver_module__explicit_absolute_pass(args):
     assert args.module.is_absolute()
     m = execute._get_driver_module_explicit(module=args.module)
     assert m
-    assert sys.modules[args.module.stem] is m
+    assert sys.modules[m.__name__] is m
 
 
 def test__get_driver_module__explicit_absolute_pass_already_loaded(args, logged):
@@ -195,6 +193,27 @@ def test__get_driver_module__explicit_absolute_pass_already_loaded(args, logged)
     m2 = execute._get_driver_module_explicit(module=args.module)
     assert m1 is m2
     assert logged("Module %s already loaded" % args.module)
+
+
+def test__get_driver_module__explicit_absolute_pass_name_in_use(args):
+    # A module already loaded under the driver file's stem does not interfere:
+    existing = ModuleType(args.module.stem)
+    with patch.dict(sys.modules, {args.module.stem: existing}):
+        m = execute._get_driver_module_explicit(module=args.module)
+        assert m
+        assert m is not existing
+        assert sys.modules[args.module.stem] is existing
+
+
+def test__get_driver_module__explicit_absolute_pass_same_stem(args, tmp_path):
+    # Distinct modules with identical filenames can coexist:
+    module = tmp_path / args.module.name
+    module.write_text(args.module.read_text())
+    m1 = execute._get_driver_module_explicit(module=args.module)
+    m2 = execute._get_driver_module_explicit(module=module)
+    assert m1
+    assert m2
+    assert m1 is not m2
 
 
 def test__get_driver_module__explicit_relative_fail_bad_path(args):
