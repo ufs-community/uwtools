@@ -837,6 +837,14 @@ def test_schema_ecflow_suitedef_refs_addons_autocancel():
     )
 
 
+def test_schema_ecflow_suitedef_refs_addons_complete():
+    errors = schema_validator("ecflow", "$defs", "addons")
+    # An expression string is accepted:
+    assert not errors({"complete": "wait:data"})
+    # It must be a string:
+    assert "is not of type 'string'" in errors({"complete": True})
+
+
 def test_schema_ecflow_suitedef_refs_addons_cron():
     errors = schema_validator("ecflow", "$defs", "addons")
     # Each item is a time string or a mapping with a required time:

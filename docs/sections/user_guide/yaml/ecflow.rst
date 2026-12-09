@@ -83,6 +83,18 @@ Node Attributes
 
 The following attributes may be set on suite, family, or task nodes, at any level in the config hierarchy:
 
+``complete:``
+
+A string expression that, when true, marks a node complete without running it (see :ecflow:`ecflow.Complete <python_api/reference/Complete.html>`). Only one ``complete:`` is allowed per node. As with ``trigger:``, node references are relative to the node's parent. For example, to stop a polling task once it has found its data:
+
+.. code-block:: yaml
+
+   family_acquire:
+     complete: acquire/wait:data
+     task_wait:
+       events: [data]
+       cron: ["00:00 23:55 00:05"]
+
 ``defstatus:``
 
 Sets the default status of a node (see :ecflow:`ecflow.DState <python_api/reference/DState.html>`). Accepted values are ``complete``, ``suspended``, ``aborted``, ``queued``, ``submitted``, ``active``, and ``unknown``. For example:
