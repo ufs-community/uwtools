@@ -277,6 +277,8 @@ class _ECFlowDef:
                     node.add_autocancel(self._autocancel(subconfig))
                 case STR.clock:
                     node.add_clock(Clock(subconfig == STR.hybrid))
+                case STR.complete:
+                    node.add_complete(subconfig)
                 case STR.cron:
                     for entry in subconfig:
                         node.add_cron(self._cron(entry))

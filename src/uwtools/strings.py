@@ -169,6 +169,7 @@ class _STR(_ValsMatchKeys):
     classname: str = _
     clock: str = _
     compare: str = _
+    complete: str = _
     compose: str = _
     config: str = _
     config_file: str = _
