@@ -85,15 +85,19 @@ The following attributes may be set on suite, family, or task nodes, at any leve
 
 ``complete:``
 
-A string expression that, when true, marks a node complete without running it (see :ecflow:`ecflow.Complete <python_api/reference/Complete.html>`). Only one ``complete:`` is allowed per node. As with ``trigger:``, node references are relative to the node's parent. For example, to stop a polling task once it has found its data:
+A string expression that, when true, marks a node complete without running it (see :ecflow:`ecflow.Complete <python_api/reference/Complete.html>`). Only one ``complete:`` is allowed per node. As with ``trigger:``, node references are relative to the node's parent. For example, to stop a polling task once the task that uses its data has completed:
 
 .. code-block:: yaml
 
    family_acquire:
-     complete: acquire/wait:data
+     complete: prep == complete
      task_wait:
        events: [data]
        cron: ["00:00 23:55 00:05"]
+   task_prep:
+     trigger: acquire/wait:data
+
+Basing ``complete:`` on the polling task's own event would not work here: each ``cron`` requeue clears the event.
 
 ``defstatus:``
 
