@@ -856,6 +856,13 @@ class Test_ECFlowDef:  # noqa: N801
         instance._add_node(config, suite, instance._d)
         assert expected in str(instance._d)
 
+    def test_ecflow__ECFlowDef__add_node__with_complete(self, instance):
+        suite = Suite("test")
+        task = Task("t1")
+        config = {"complete": "t1:data"}
+        instance._add_node(config, task, suite)
+        assert str(suite.find_task("t1").get_complete()) == "t1:data"
+
     def test_ecflow__ECFlowDef__add_node__with_cron_list(self, instance):
         suite = Suite("test")
         task = Task("t1")

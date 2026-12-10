@@ -4,6 +4,7 @@
       "enum": [
         "autoarchive",
         "autocancel",
+        "complete",
         "cron",
         "date",
         "day",
@@ -89,6 +90,9 @@
             }
           },
           "type": "object"
+        },
+        "complete": {
+          "type": "string"
         },
         "cron": {
           "items": {
