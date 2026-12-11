@@ -14,9 +14,15 @@ the local package along with its dependencies from PyPI.
 import json
 import os
 import re
+import warnings
 from pathlib import Path
 
 from setuptools import find_packages, setup
+
+# Suppress a setuptools warning about the package directory in the working directory potentially
+# shadowing the installed package: Here, they are one and the same.
+
+warnings.filterwarnings("ignore", message="Editable installation")
 
 # Collect package metadata.
 
