@@ -311,8 +311,8 @@ class _ECFlowDef:
                 case STR.script:
                     self._prepare_ecf_script(subconfig, node)
                 case STR.time:
-                    for time in subconfig:
-                        node.add_time(time)
+                    for time_ in subconfig:
+                        node.add_time(time_)
                 case STR.today:
                     for today in subconfig:
                         node.add_today(today)
