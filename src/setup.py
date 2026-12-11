@@ -24,6 +24,11 @@ from setuptools import find_packages, setup
 
 warnings.filterwarnings("ignore", message="Editable installation")
 
+# Suppress a setuptools warning about __pycache__ directories, which are not packages and should not
+# be distributed.
+
+warnings.filterwarnings("ignore", message=r"Package '.*\.__pycache__' is absent")
+
 # Collect package metadata.
 
 recipe = Path(os.environ.get("RECIPE_DIR", "../recipe"))
