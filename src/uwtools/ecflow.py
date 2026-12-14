@@ -59,6 +59,7 @@ from uwtools.utils.processing import run_shell_cmd
 from uwtools.utils.time import to_datetime
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
     from datetime import date, datetime
     from subprocess import Popen
     from types import FrameType
@@ -165,12 +166,9 @@ def validate(config: dict | YAMLConfig | Path | None = None) -> bool:
     :return: True if the config conforms to the schema.
     :raises: UWConfigError if validation fails.
     """
-    kwargs: dict = {"schema_name": STR.ecflow, "desc": "ecFlow config"}
-    if isinstance(config, (dict, YAMLConfig)):
-        kwargs["config_data"] = config
-    else:
-        kwargs["config_path"] = config
-    validate_internal(**kwargs)
+    if not isinstance(config, dict):
+        config = (config if isinstance(config, YAMLConfig) else YAMLConfig(config)).realize().data
+    validate_internal(schema_name=STR.ecflow, desc="ecFlow config", config_data=_expand(config))
     return True
 
 
@@ -193,7 +191,7 @@ class _ECFlowDef:
         cfgobj = config if isinstance(config, YAMLConfig) else YAMLConfig(config)
         cfgobj.realize()
         validate(cfgobj)
-        self._config = cfgobj.data[STR.ecflow][STR.suitedef]
+        self._config = _expand(cfgobj.data)[STR.ecflow][STR.suitedef]
         self._d = Defs()
         self._scheduler = self._config.get(STR.scheduler)
         self._scripts: dict[str, str] = {}
@@ -241,35 +239,24 @@ class _ECFlowDef:
 
     # Private
 
-    def _add_node(  # noqa: PLR0915
-        self,
-        config: dict,
-        node: Node,
-        parent: NodeContainer,
-        refs: dict | None = None,
-    ) -> None:
+    def _add_node(self, config: dict, node: Node, parent: NodeContainer) -> None:  # noqa: PLR0915
         """
         Add a suite|family|task (node) to a suite|family (parent).
 
         :param config: Configuration data for these components.
         :param node: The node to add to the parent.
         :param parent: The parent object to add this node to.
-        :param refs: Optional references from expanded nodes from higher in the tree.
         """
         node = parent.add(node).get_all_nodes()[-1]
         add_items = lambda method, cfg: [method(*args) for args in cfg]
         for key, subconfig in config.items():
-            tag, name = self._tag_name(key)
+            tag, name = _tag_name(key)
             match tag:
                 # Tree buiding cases
                 case STR.family:
-                    self._add_node(subconfig, _node(Family, name), node, refs)
-                case STR.families:
-                    self._expand_block(subconfig, name, Family, node, refs)
+                    self._add_node(subconfig, _node(Family, name), node)
                 case STR.task:
-                    self._add_node(subconfig, _node(Task, name), node, refs)
-                case STR.tasks:
-                    self._expand_block(subconfig, name, Task, node, refs)
+                    self._add_node(subconfig, _node(Task, name), node)
                 # Node attribute cases
                 case STR.autoarchive:
                     node.add_autoarchive(self._autoarchive(subconfig))
@@ -320,8 +307,6 @@ class _ECFlowDef:
                     node.add_trigger(subconfig)
                 case STR.vars:
                     node.add_variable(subconfig)
-                case STR.expand:
-                    pass  # Already processed by _expand_block.
                 case _:
                     msg = f"Unrecognized tag: {tag}"
                     raise AssertionError(msg)
@@ -380,7 +365,7 @@ class _ECFlowDef:
         Add suite(s) and other attributes to the suite definition.
         """
         for key, subconfig in self._config.items():
-            tag, name = self._tag_name(key)
+            tag, name = _tag_name(key)
             match tag:
                 case STR.extern:
                     for ext in subconfig:
@@ -389,8 +374,6 @@ class _ECFlowDef:
                     self._d.add_variable(subconfig)
                 case STR.suite:
                     self._add_node(subconfig, _node(Suite, name), self._d)
-                case STR.suites:
-                    self._expand_block(subconfig, name, Suite, self._d)
 
     def _autoarchive(self, config: dict) -> Autoarchive:
         """
@@ -430,46 +413,6 @@ class _ECFlowDef:
         }
         return Cron(config[STR.time], **kwargs)
 
-    def _expand_block(
-        self,
-        config: dict,
-        name: str,
-        nodetype: Node,
-        parent: NodeContainer,
-        refs: dict | None = None,
-    ) -> None:
-        """
-        Expand a YAML block over a set of named Nodes.
-
-        :param config: Configuration data for these components.
-        :param name: Name of this suite.
-        :param nodetype: The class of Node that needs expanding (Suite, Family, or Task)
-        :param parent: The parent object to add this set of Nodes to.
-        :param refs: Variable/value pairs used in higher-level expand blocks.
-        """
-        refs = refs if refs is not None else {}
-        expand = config[STR.expand]
-        # Check to make sure all lists are the same length.
-        try:
-            assert list(zip(*expand.values(), strict=True))
-        except ValueError as e:
-            msg = "All expand variables under %s must be the same length" % (parent.name())
-            raise UWConfigError(msg) from e
-        # Build up the new blocks in the suite definition.
-        primary_variable = list(expand.keys())[0]
-        for i in range(len(expand[primary_variable])):
-            new_refs = deepcopy(refs)
-            new_refs.update({k: v[i] for k, v in expand.items()})
-            new_block = YAMLConfig({name: config}).realize(context={"ec": new_refs})
-            new_name = list(new_block.keys())[0]
-            args = {
-                STR.config: new_block[new_name],
-                STR.node: _node(nodetype, new_name),
-                STR.parent: parent,
-                STR.refs: new_refs,
-            }
-            self._add_node(**args)
-
     def _prepare_ecf_script(self, config: dict, task: Task) -> None:
         """
         Prepare and store an ecf script to later write to disk.
@@ -491,19 +434,6 @@ class _ECFlowDef:
         sections = [interpreter, directives, includes_entry, "{body}", includes_exit, manual]
         contents = "\n\n".join(filter(None, sections)).format(body=config[STR.body])
         self._scripts[task.get_abs_node_path()] = contents
-
-    def _tag_name(self, key: str) -> tuple[str, str]:
-        """
-        Return the tag and metadata extracted from a metadata-bearing key.
-
-        :param key: A string of the form "<tag>_<metadata>" (or simply STR.<tag>).
-        :return: Tag and name of key.
-        """
-        # For example, key "task_foo_bar" will be split into tag "task" and name "foo_bar".
-        parts = key.split("_", maxsplit=1)
-        tag = parts[0]
-        name = parts[1] if len(parts) > 1 else ""
-        return tag, name
 
     @staticmethod
     def _time_and_relative(config: dict) -> tuple[int, int, bool]:
@@ -557,6 +487,82 @@ def _client(port: int, insecure: bool, prefix: str | None) -> Client:
             else:
                 os.environ[STR.ECF_SSL] = val
     return c
+
+
+def _expand(config: dict) -> dict:
+    """
+    Return a copy of an ecFlow config with its expand blocks replaced by the nodes they define.
+
+    :param config: An ecFlow config.
+    :raises: UWConfigError if an expand block is malformed or defines a duplicate node.
+    """
+    config = deepcopy(config)
+    ecflow = config.get(STR.ecflow)
+    if isinstance(ecflow, dict) and isinstance(ecflow.get(STR.suitedef), dict):
+        path = f"{STR.ecflow}.{STR.suitedef}"
+        ecflow[STR.suitedef] = _expand_nodes(ecflow[STR.suitedef], {}, path)
+    return config
+
+
+def _expand_block(
+    config: dict, name: str, refs: dict, path: str
+) -> Iterator[tuple[str, dict, dict]]:
+    """
+    Yield the name, config, and expand-variable values of each node an expand block defines.
+
+    :param config: The expand block.
+    :param name: The templated node name.
+    :param refs: Variable/value pairs from enclosing expand blocks.
+    :param path: Location of the expand block in the config, for error messages.
+    :raises: UWConfigError if the expand block is malformed.
+    """
+    expand = config.get(STR.expand)
+    if not (
+        expand and isinstance(expand, dict) and all(isinstance(v, list) for v in expand.values())
+    ):
+        msg = "%s.%s must map variable names to lists of values" % (path, STR.expand)
+        raise UWConfigError(msg)
+    try:
+        values = list(zip(*expand.values(), strict=True))
+    except ValueError as e:
+        msg = "All expand variables under %s must be the same length" % path
+        raise UWConfigError(msg) from e
+    template = {name: {k: v for k, v in config.items() if k != STR.expand}}
+    for value in values:
+        new_refs = {**refs, **dict(zip(expand.keys(), value, strict=True))}
+        [(new_name, new_config)] = (
+            YAMLConfig(template).realize(context={"ec": new_refs}).data.items()
+        )
+        yield new_name, new_config, new_refs
+
+
+def _expand_nodes(config: dict, refs: dict, path: str) -> dict:
+    """
+    Return a copy of a node container with its expand blocks, at any depth, replaced by nodes.
+
+    :param config: A suitedef, suite, or family config.
+    :param refs: Variable/value pairs from enclosing expand blocks.
+    :param path: Location of the config, for error messages.
+    :raises: UWConfigError if an expand block is malformed or defines a duplicate node.
+    """
+    singular = {STR.suites: STR.suite, STR.families: STR.family, STR.tasks: STR.task}
+    expanded: dict = {}
+    for key, subconfig in config.items():
+        tag, name = _tag_name(key)
+        if tag in singular and isinstance(subconfig, dict):
+            for new_name, new_config, new_refs in _expand_block(
+                subconfig, name, refs, f"{path}.{key}"
+            ):
+                new_key = f"{singular[tag]}_{new_name}"
+                if new_key in config or new_key in expanded:
+                    msg = "Expanding %s.%s defines duplicate node %s" % (path, key, new_key)
+                    raise UWConfigError(msg)
+                expanded[new_key] = _expand_nodes(new_config, new_refs, f"{path}.{new_key}")
+        elif tag in (STR.suite, STR.family) and isinstance(subconfig, dict):
+            expanded[key] = _expand_nodes(subconfig, refs, f"{path}.{key}")
+        else:
+            expanded[key] = subconfig
+    return expanded
 
 
 def _hhmmss(value: str | timedelta) -> str:
@@ -804,6 +810,20 @@ def _ssl_provision() -> None:
     _ssl_generate_cert(_SSL_DIR / _SSL_CERT, _SSL_DIR / _SSL_KEY)
     _ssl_generate_dhparam(_SSL_DIR / _SSL_DHPARAM)
     log.info("SSL certificate files written to %s", _SSL_DIR)
+
+
+def _tag_name(key: str) -> tuple[str, str]:
+    """
+    Return the tag and metadata extracted from a metadata-bearing key.
+
+    :param key: A string of the form "<tag>_<metadata>" (or simply STR.<tag>).
+    :return: Tag and name of key.
+    """
+    # For example, key "task_foo_bar" will be split into tag "task" and name "foo_bar".
+    parts = key.split("_", maxsplit=1)
+    tag = parts[0]
+    name = parts[1] if len(parts) > 1 else ""
+    return tag, name
 
 
 def _yyyymmdd(value: str | date | datetime, where: str) -> int:

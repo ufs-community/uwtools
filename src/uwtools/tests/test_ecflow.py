@@ -519,6 +519,22 @@ def test_ecflow_validate__dict(minimal_config):
     assert ecflow.validate(minimal_config)
 
 
+@mark.parametrize(
+    ("start", "valid"), [("2026-12-11T{{ ec.HH }}:00:00", True), ("{{ ec.HH }}", False)]
+)
+def test_ecflow_validate__expand(logged, start, valid):
+    repeat = {"variable": "CYCLE", "start": start, "end": "2026-12-31T00:00:00"}
+    families = {"expand": {"HH": ["00", "06"]}, "repeat_datetime": repeat}
+    config = {"ecflow": {"suitedef": {"suite_s": {"families_slot_{{ ec.HH }}": families}}}}
+    if valid:
+        assert ecflow.validate(config)
+    else:
+        with raises(UWConfigError):
+            ecflow.validate(config)
+        for hh in ["00", "06"]:
+            assert logged(f"suitedef.suite_s.family_slot_{hh}.repeat_datetime.start")
+
+
 def test_ecflow_validate__invalid(tmp_path):
     yaml_file = tmp_path / "ecflow.yaml"
     yaml_file.write_text("not_ecflow: {}\n")
@@ -938,14 +954,6 @@ class Test_ECFlowDef:  # noqa: N801
         assert task.find_event("event2") is not None
         assert [event.name() for event in task.events] == ["event1", "event2"]
 
-    def test_ecflow__ECFlowDef__add_node__with_expand_tag(self, instance):
-        suite = Suite("test")
-        task = Task("t1")
-        config = {"expand": {"VAR": ["a", "b"]}, "trigger": "1==1"}
-        instance._add_node(config, task, suite)
-        # Expand tag should be skipped, trigger should be processed.
-        assert task.get_trigger() is not None
-
     def test_ecflow__ECFlowDef__add_node__with_family(self, instance):
         suite = Suite("test")
         config: dict = {"family_myfam": {"task_t1": {}}}
@@ -953,13 +961,6 @@ class Test_ECFlowDef:  # noqa: N801
             instance._add_node(config, suite, instance._d)
         # Called for suite, family, and task.
         assert mock.call_count == 3
-
-    def test_ecflow__ECFlowDef__add_node__with_families(self, instance):
-        suite = Suite("test")
-        config = {"families_fam": {"expand": {"VAR": ["a", "b"]}}}
-        with patch.object(instance, "_expand_block") as mock_expand:
-            instance._add_node(config, suite, instance._d)
-        mock_expand.assert_called_once()
 
     def test_ecflow__ECFlowDef__add_node__with_inlimits(self, instance):
         suite = Suite("test")
@@ -1033,13 +1034,6 @@ class Test_ECFlowDef:  # noqa: N801
             instance._add_node(config, suite, instance._d)
         # Called twice: once for suite, once for task
         assert mock.call_count == 2
-
-    def test_ecflow__ECFlowDef__add_node__with_tasks(self, instance):
-        suite = Suite("test")
-        config = {"tasks_t": {"expand": {"VAR": ["a", "b"]}}}
-        with patch.object(instance, "_expand_block") as mock_expand:
-            instance._add_node(config, suite, instance._d)
-        mock_expand.assert_called_once()
 
     @mark.parametrize(
         ("config", "expected"),
@@ -1178,35 +1172,11 @@ class Test_ECFlowDef:  # noqa: N801
             instance._add_workflow_components()
         mock_add_node.assert_called_once()
 
-    def test_ecflow__ECFlowDef__add_workflow_components__suites(self, instance):
-        instance._config = {"suites_test": {"expand": {"VAR": ["a", "b"]}}}
-        with patch.object(instance, "_expand_block") as mock_expand:
-            instance._add_workflow_components()
-        mock_expand.assert_called_once()
-
     def test_ecflow__ECFlowDef__add_workflow_components__vars(self, instance):
         instance._config = {"vars": {"FOO": "bar"}}
         with patch.object(instance._d, "add_variable") as mock_add_var:
             instance._add_workflow_components()
         mock_add_var.assert_called_once_with({"FOO": "bar"})
-
-    def test_ecflow__ECFlowDef__expand_block__basic(self, instance):
-        config = {"expand": {"MEMBER": ["m01", "m02"]}, "task_{{ ec.MEMBER }}": {}}
-        suite = Suite("test")
-        instance._d.add(suite)
-        with patch.object(instance, "_add_node") as mock_add_node:
-            instance._expand_block(config, "{{ ec.MEMBER }}", Task, suite)
-        assert mock_add_node.call_count == 2
-        assert [x.kwargs["node"].name() for x in mock_add_node.call_args_list] == ["m01", "m02"]
-
-    def test_ecflow__ECFlowDef__expand_block__mismatched_lengths(self, instance):
-        config = {
-            "expand": {"VAR1": ["a", "b"], "VAR2": ["x", "y", "z"]},
-        }
-        suite = Suite("test")
-        instance._d.add(suite)
-        with raises(UWConfigError, match="same length"):
-            instance._expand_block(config, "suite", Suite, suite)
 
     def test_ecflow__ECFlowDef__prepare_ecf_script__body_only(self, instance):
         suite = Suite("test")
@@ -1268,19 +1238,6 @@ class Test_ECFlowDef:  # noqa: N801
         assert "#SBATCH" in result
         assert "run.sh" in result
 
-    @mark.parametrize(
-        ("key", "expected"),
-        [
-            ("task_foo", ("task", "foo")),
-            ("family_my_family", ("family", "my_family")),
-            ("suite_prod", ("suite", "prod")),
-            ("vars", ("vars", "")),
-            ("task_foo_bar_baz", ("task", "foo_bar_baz")),
-        ],
-    )
-    def test_ecflow__ECFlowDef__tag_name(self, instance, key, expected):
-        assert instance._tag_name(key) == expected
-
 
 @mark.parametrize("insecure", [True, False])
 def test_ecflow__client(insecure):
@@ -1313,6 +1270,82 @@ def test_ecflow__client__certificate_selection(expected, prefix):
         ecflow._client(port=portnum, insecure=False, prefix=prefix)
         assert STR.ECF_SSL not in os.environ  # restored
     assert ecf_ssl == [expected]
+
+
+def test_ecflow__expand():
+    families = {"expand": {"N": ["1", "2"]}, "vars": {"N": "{{ ec.N }}"}}
+    config = {"ecflow": {"server": {}, "suitedef": {"suite_s": {"families_f{{ ec.N }}": families}}}}
+    expanded = ecflow._expand(config)
+    assert expanded["ecflow"]["suitedef"]["suite_s"] == {
+        "family_f1": {"vars": {"N": "1"}},
+        "family_f2": {"vars": {"N": "2"}},
+    }
+    assert "families_f{{ ec.N }}" in config["ecflow"]["suitedef"]["suite_s"]
+
+
+@mark.parametrize("config", [{}, {"ecflow": {"server": {}}}, {"ecflow": {"suitedef": None}}])
+def test_ecflow__expand__no_suitedef(config):
+    assert ecflow._expand(config) == config
+
+
+def test_ecflow__expand_block():
+    config = {
+        "expand": {"A": ["1", "2"], "B": ["x", "y"]},
+        "vars": {"V": "{{ ec.Z }}{{ ec.A }}{{ ec.B }}"},
+    }
+    blocks = list(ecflow._expand_block(config, "t{{ ec.A }}", {"Z": "z"}, "p"))
+    assert blocks == [
+        ("t1", {"vars": {"V": "z1x"}}, {"A": "1", "B": "x", "Z": "z"}),
+        ("t2", {"vars": {"V": "z2y"}}, {"A": "2", "B": "y", "Z": "z"}),
+    ]
+
+
+@mark.parametrize(
+    ("expand", "msg"),
+    [
+        (None, "p.expand must map variable names to lists of values"),
+        ({}, "p.expand must map variable names to lists of values"),
+        ({"A": "1"}, "p.expand must map variable names to lists of values"),
+        ({"A": ["1"], "B": ["x", "y"]}, "All expand variables under p must be the same length"),
+    ],
+)
+def test_ecflow__expand_block__bad(expand, msg):
+    with raises(UWConfigError, match=re.escape(msg)):
+        list(ecflow._expand_block({"expand": expand}, "t", {}, "p"))
+
+
+def test_ecflow__expand_nodes():
+    config = {
+        "families_f{{ ec.A }}": {
+            "expand": {"A": ["1", "2"]},
+            "tasks_t{{ ec.A }}{{ ec.B }}": {"expand": {"B": ["a"]}},
+        },
+        "family_g": {"tasks_u{{ ec.C }}": {"expand": {"C": ["3"]}}},
+        "task_h": {"vars": {"X": "{{ ec.A }}"}},
+        "trigger": "1==1",
+    }
+    assert ecflow._expand_nodes(config, {}, "p") == {
+        "family_f1": {"task_t1a": {}},
+        "family_f2": {"task_t2a": {}},
+        "family_g": {"task_u3": {}},
+        "task_h": {"vars": {"X": "{{ ec.A }}"}},
+        "trigger": "1==1",
+    }
+
+
+@mark.parametrize(
+    "config",
+    [
+        {"tasks_t{{ ec.A }}": {"expand": {"A": ["1", "1"]}}},
+        {"task_t1": {}, "tasks_t{{ ec.A }}": {"expand": {"A": ["1"]}}},
+        {"tasks_t{{ ec.A }}": {"expand": {"A": ["1"]}}, "task_t1": {}},
+    ],
+)
+def test_ecflow__expand_nodes__duplicate(config):
+    with raises(
+        UWConfigError, match=r"Expanding p\.tasks_t\{\{ ec\.A \}\} defines duplicate node task_t1"
+    ):
+        ecflow._expand_nodes(config, {}, "p")
 
 
 @mark.parametrize(
@@ -1774,6 +1807,20 @@ def test_ecflow__ssl_provision__creates_dir_and_files(logged, tmp_path):
     assert (ssl_dir / "server.crt").is_file()
     assert (ssl_dir / "dh2048.pem").is_file()
     assert logged("SSL certificate files written to %s" % ssl_dir)
+
+
+@mark.parametrize(
+    ("key", "expected"),
+    [
+        ("task_foo", ("task", "foo")),
+        ("family_my_family", ("family", "my_family")),
+        ("suite_prod", ("suite", "prod")),
+        ("vars", ("vars", "")),
+        ("task_foo_bar_baz", ("task", "foo_bar_baz")),
+    ],
+)
+def test_ecflow__tag_name(key, expected):
+    assert ecflow._tag_name(key) == expected
 
 
 @mark.parametrize(

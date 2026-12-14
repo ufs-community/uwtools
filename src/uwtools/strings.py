@@ -250,14 +250,12 @@ class _STR(_ValsMatchKeys):
     mpiargs: str = _
     mpicmd: str = _
     namelist: str = _
-    node: str = _
     notready: str = _
     orog: str = _
     orog_gsl: str = _
     output_dir: str = _
     output_file: str = _
     output_format: str = _
-    parent: str = _
     partial: str = _
     path1: str = _
     path2: str = _
@@ -268,7 +266,6 @@ class _STR(_ValsMatchKeys):
     rate: str = _
     ready: str = _
     realize: str = _
-    refs: str = _
     relative: str = _
     render: str = _
     repeat: str = _

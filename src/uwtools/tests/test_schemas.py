@@ -179,10 +179,7 @@ def ecflow_config():
             "suitedef": {
                 "suite_one": {
                     "task_two": {"script": {"body": "run.sh"}},
-                    "families_two": {
-                        "expand": {
-                            "MEM": ["00", "06"],
-                        },
+                    "family_two": {
                         "family_three": {},
                     },
                 },
@@ -768,7 +765,6 @@ def test_schema_ecflow_suitedef_clock():
     # clock is accepted on a suite, constrained to an enum:
     assert not errors({"suite_s": {"clock": "real"}})
     assert not errors({"suite_s": {"clock": "hybrid"}})
-    assert not errors({"suites_s": {"expand": {"MEM": ["1"]}, "clock": "real"}})
     assert "'bogus' is not one of" in errors({"suite_s": {"clock": "bogus"}})
     # clock is suite-only: it is rejected on families and tasks:
     assert "is not valid under any of the given schemas" in errors(
@@ -781,17 +777,17 @@ def test_schema_ecflow_suitedef_clock():
 
 def test_schema_ecflow_suitedef_family__nested():
     errors = schema_validator("ecflow", "properties", "ecflow", "properties", "suitedef")
-    config = {
-        "suites_a": {
-            "family_a": {"families_a{{ ec.var }}": {"family_b": {}, "expand": {"MEM": [1, 2]}}},
-            "expand": {
-                "MEMBER": ["00", "06"],
-            },
-        }
-    }
-    assert not errors(config)
-    # Ensure that the required "expand" key is present:
-    assert "'expand' is a required property" in errors(with_del(config, "suites_a", "expand"))
+    assert not errors({"suite_a": {"family_a": {"family_b": {"task_c": {"script": "c.ecf"}}}}})
+
+
+@mark.parametrize(
+    "config",
+    [{"suite_s": {"families_f": {}}}, {"suite_s": {"tasks_t": {}}}, {"suites_s": {}}],
+)
+def test_schema_ecflow_suitedef_plural_keys_rejected(config):
+    # Expand blocks are expanded before validation, so the schema never sees plural keys:
+    errors = schema_validator("ecflow", "properties", "ecflow", "properties", "suitedef")
+    assert errors(config)
 
 
 def test_schema_ecflow_suitedef_refs_addons_autoarchive():
@@ -1149,57 +1145,6 @@ def test_schema_ecflow_suitedef_refs_addons_today():
     assert "does not match" in errors({"today": ["3pm"]})
 
 
-def test_schema_ecflow_suitedef_refs_families_expander():
-    errors = schema_validator(
-        "ecflow", "$defs", "nodecontainer", "patternProperties", "^families_.+$"
-    )
-    # Basic spec:
-    config = {"expand": {"MEM": ["01", "02"]}, "family_member": {}}
-    assert not errors(config)
-    # expand is a required top-level key:
-    assert "'expand' is a required property" in errors(with_del(config, "expand"))
-    # expand requires at least one variable/list pair:
-    assert "'01' is not of type 'array'" in errors({**config, "expand": {"MEM": "01"}})
-    assert "{} should be non-empty" in errors({**config, "expand": {}})
-    # Extra properties are not allowed:
-    assert "is not valid under any of the given schemas" in errors(
-        {**config, "bad_key": "bad_value"}
-    )
-    # addon properties (e.g., trigger) are valid siblings:
-    assert not errors({**config, "trigger": "task_setup == complete"})
-
-
-def test_schema_ecflow_suitedef_refs_task_expander():
-    errors = schema_validator("ecflow", "$defs", "nodecontainer", "patternProperties", "^tasks_.+$")
-    # Basic spec:
-    config = {
-        "expand": {"MEM": ["01", "02"]},
-        "script": {"body": "run.sh"},
-    }
-    assert not errors(config)
-    # expand is a required top-level key:
-    assert "'expand' is a required property" in errors(with_del(config, "expand"))
-    # expand requires at least one variable/list pair:
-    assert "'01' is not of type 'array'" in errors({**config, "expand": {"MEM": "01"}})
-    assert "{} should be non-empty" in errors({**config, "expand": {}})
-    # Extra properties are not allowed:
-    assert "is not valid under any of the given schemas" in errors(
-        {**config, "bad_key": "bad_value"}
-    )
-    # addon properties (e.g., trigger) are valid siblings:
-    assert not errors({**config, "trigger": "task_setup == complete"})
-    # script is required (taskcontainer is applied within tasks_* expanders):
-    assert "'script' is a required property" in errors(with_del(config, "script"))
-    # script may be a string:
-    assert not errors({**config, "script": "/path/to/a.ecf"})
-    # script as an object without body is invalid:
-    assert "is not valid under any of the given schemas" in errors(with_set(config, {}, "script"))
-    # script rejects unknown keys:
-    assert "is not valid under any of the given schemas" in errors(
-        with_set(config, "x", "script", "extra")
-    )
-
-
 def test_schema_ecflow_suitedef_refs_nodecontainer_family():
     errors = schema_validator(
         "ecflow", "$defs", "nodecontainer", "patternProperties", "^family_.+$"
@@ -1220,6 +1165,8 @@ def test_schema_ecflow_suitedef_refs_nodecontainer_task():
     # Basic spec:
     config = {"script": {"body": "run.sh"}}
     assert not errors(config)
+    # script is required:
+    assert "'script' is a required property" in errors(with_del(config, "script"))
     # Extra properties are not allowed:
     assert "is not valid under any of the given schemas" in errors(
         {**config, "bad_key": "bad_value"}

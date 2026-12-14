@@ -538,21 +538,6 @@
       ],
       "type": "string"
     },
-    "expander": {
-      "properties": {
-        "expand": {
-          "additionalProperties": {
-            "type": "array"
-          },
-          "minProperties": 1,
-          "type": "object"
-        }
-      },
-      "required": [
-        "expand"
-      ],
-      "type": "object"
-    },
     "familycontainer": {
       "allOf": [
         {
@@ -566,29 +551,6 @@
     },
     "nodecontainer": {
       "patternProperties": {
-        "^families_.+$": {
-          "allOf": [
-            {
-              "$ref": "#/$defs/expander"
-            },
-            {
-              "$ref": "#/$defs/familycontainer"
-            }
-          ],
-          "propertyNames": {
-            "anyOf": [
-              {
-                "const": "expand"
-              },
-              {
-                "$ref": "#/$defs/addon_property_names"
-              },
-              {
-                "pattern": "^(families|family|task|tasks)_.+$"
-              }
-            ]
-          }
-        },
         "^family_.+$": {
           "$ref": "#/$defs/familycontainer",
           "propertyNames": {
@@ -597,7 +559,7 @@
                 "$ref": "#/$defs/addon_property_names"
               },
               {
-                "pattern": "^(families|family|task|tasks)_.+$"
+                "pattern": "^(family|task)_.+$"
               }
             ]
           }
@@ -606,29 +568,6 @@
           "$ref": "#/$defs/taskcontainer",
           "propertyNames": {
             "anyOf": [
-              {
-                "const": "script"
-              },
-              {
-                "$ref": "#/$defs/addon_property_names"
-              }
-            ]
-          }
-        },
-        "^tasks_.+$": {
-          "allOf": [
-            {
-              "$ref": "#/$defs/expander"
-            },
-            {
-              "$ref": "#/$defs/taskcontainer"
-            }
-          ],
-          "propertyNames": {
-            "anyOf": [
-              {
-                "const": "expand"
-              },
               {
                 "const": "script"
               },
@@ -1016,40 +955,7 @@
                     "$ref": "#/$defs/addon_property_names"
                   },
                   {
-                    "pattern": "^(families|family|task|tasks)_.+$"
-                  }
-                ]
-              }
-            },
-            "^suites_.+$": {
-              "allOf": [
-                {
-                  "$ref": "#/$defs/expander"
-                },
-                {
-                  "$ref": "#/$defs/familycontainer"
-                },
-                {
-                  "properties": {
-                    "clock": {
-                      "$ref": "#/$defs/clock"
-                    }
-                  }
-                }
-              ],
-              "propertyNames": {
-                "anyOf": [
-                  {
-                    "const": "expand"
-                  },
-                  {
-                    "const": "clock"
-                  },
-                  {
-                    "$ref": "#/$defs/addon_property_names"
-                  },
-                  {
-                    "pattern": "^(families|family|task|tasks)_.+$"
+                    "pattern": "^(family|task)_.+$"
                   }
                 ]
               }
