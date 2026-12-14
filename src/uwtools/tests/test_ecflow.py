@@ -623,6 +623,14 @@ class Test_ECFlowDef:  # noqa: N801
     Tests for class uwtools.ecflow._ECFlowDef.
     """
 
+    def test_ecflow__ECFlowDef__init__expands_once(self):
+        tasks = {"expand": {"N": ["1"]}, "script": {"body": "run.sh"}}
+        config = {"ecflow": {"suitedef": {"suite_s": {"tasks_t{{ ec.N }}": tasks}}}}
+        with patch.object(ecflow, "_expand", wraps=ecflow._expand) as expand:
+            ecf = _ECFlowDef(config=config)
+        expand.assert_called_once()
+        assert "task_t1" in ecf._config["suite_s"]
+
     def test_ecflow__ECFlowDef__init__scheduling_attributes_round_trip(self):
         config = {
             "ecflow": {
@@ -1821,6 +1829,17 @@ def test_ecflow__ssl_provision__creates_dir_and_files(logged, tmp_path):
 )
 def test_ecflow__tag_name(key, expected):
     assert ecflow._tag_name(key) == expected
+
+
+@mark.parametrize("valid", [True, False])
+def test_ecflow__validate(valid):
+    suite = {"suite_s": {}} if valid else {"suite_s": {"clock": "bogus"}}
+    config = {"ecflow": {"suitedef": suite}}
+    if valid:
+        ecflow._validate(config)
+    else:
+        with raises(UWConfigError):
+            ecflow._validate(config)
 
 
 @mark.parametrize(

@@ -168,7 +168,7 @@ def validate(config: dict | YAMLConfig | Path | None = None) -> bool:
     """
     if not isinstance(config, dict):
         config = (config if isinstance(config, YAMLConfig) else YAMLConfig(config)).realize().data
-    validate_internal(schema_name=STR.ecflow, desc="ecFlow config", config_data=_expand(config))
+    _validate(_expand(config))
     return True
 
 
@@ -189,9 +189,9 @@ class _ECFlowDef:
     def __init__(self, config: dict | YAMLConfig | Path | None = None) -> None:
         log.debug("Creating ecFlow definition from %s", config or "stdin")
         cfgobj = config if isinstance(config, YAMLConfig) else YAMLConfig(config)
-        cfgobj.realize()
-        validate(cfgobj)
-        self._config = _expand(cfgobj.data)[STR.ecflow][STR.suitedef]
+        config = _expand(cfgobj.realize().data)
+        _validate(config)
+        self._config = config[STR.ecflow][STR.suitedef]
         self._d = Defs()
         self._scheduler = self._config.get(STR.scheduler)
         self._scripts: dict[str, str] = {}
@@ -824,6 +824,16 @@ def _tag_name(key: str) -> tuple[str, str]:
     tag = parts[0]
     name = parts[1] if len(parts) > 1 else ""
     return tag, name
+
+
+def _validate(config: dict) -> None:
+    """
+    Validate an expanded ecFlow config against the internal ecFlow schema.
+
+    :param config: An ecFlow config whose expand blocks have been expanded.
+    :raises: UWConfigError if validation fails.
+    """
+    validate_internal(schema_name=STR.ecflow, desc="ecFlow config", config_data=config)
 
 
 def _yyyymmdd(value: str | date | datetime, where: str) -> int:
