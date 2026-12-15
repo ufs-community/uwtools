@@ -784,7 +784,7 @@ def test_schema_ecflow_suitedef_family__nested():
     "config",
     [{"suite_s": {"families_f": {}}}, {"suite_s": {"tasks_t": {}}}, {"suites_s": {}}],
 )
-def test_schema_ecflow_suitedef_plural_keys_rejected(config):
+def test_schema_ecflow_suitedef__plural_keys_rejected(config):
     # Expand blocks are expanded before validation, so the schema never sees plural keys:
     errors = schema_validator("ecflow", "properties", "ecflow", "properties", "suitedef")
     assert errors(config)
