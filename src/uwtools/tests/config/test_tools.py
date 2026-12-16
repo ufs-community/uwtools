@@ -58,8 +58,7 @@ def compose_anchor_alias_assets(tmp_path):
     path_a, path_b, path_c, path_d = [tmp_path / f"{x}.yaml" for x in ("a", "b", "c", "d")]
     yaml_a = """
     a:
-      <<: *B
-      <<: *C
+      <<: [*B, *C]
       apple: green
     """
     yaml_b = """
