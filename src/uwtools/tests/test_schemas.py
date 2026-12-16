@@ -782,7 +782,14 @@ def test_schema_ecflow_suitedef_family__nested():
 
 @mark.parametrize(
     "config",
-    [{"suite_s": {"families_f": {}}}, {"suite_s": {"tasks_t": {}}}, {"suites_s": {}}],
+    [
+        {"suite_s": {"families_f": {}}},
+        {"suite_s": {"tasks_t": {}}},
+        {"suites_s": {}},
+        # Malformed plural keys are not expanded, so they must be rejected too:
+        {"suite_s": {"familiesx_cycle_{{ ec.cycle }}": {}}},
+        {"suite_s": {"tasksx_cycle_{{ ec.cycle }}": {}}},
+    ],
 )
 def test_schema_ecflow_suitedef__plural_keys_rejected(config):
     # Expand blocks are expanded before validation, so the schema never sees plural keys:
