@@ -490,6 +490,8 @@ Multiple value lists may be specified, provided they all have the same length:
 
 This expands to two tasks, ``member_01_ctrl`` and ``member_02_pert``.
 
+Configs are validated after expansion, so ``{{ ec.VARNAME }}`` placeholders may appear in any value, including format-checked values like ``repeat_datetime`` dates. Validation errors name the expanded node, e.g. ``family_slot_01``.
+
 Server Configuration
 --------------------
 

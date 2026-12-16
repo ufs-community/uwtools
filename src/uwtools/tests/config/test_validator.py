@@ -300,10 +300,12 @@ def test_config_validator_validate_internal__ok(schema_file):
         validator.validate_internal(schema_name="a", desc="test", config_data={"color": "blue"})
 
 
-def test_config_validator_validate_external(assets, config, schema):
-    schema_file, _, cfgobj = assets
+@mark.parametrize("kwarg", ["config_data", "config_path"])
+def test_config_validator_validate_external(assets, config, kwarg, schema):
+    schema_file, config_file, cfgobj = assets
+    kwargs = {kwarg: cfgobj if kwarg == "config_data" else config_file}
     with patch.object(validator, "validate") as validate:
-        validator.validate_external(schema_file=schema_file, desc="test", config_data=cfgobj)
+        validator.validate_external(schema_file=schema_file, desc="test", **kwargs)
     validate.assert_called_once_with(schema=schema, desc="test", config=config)
 
 
