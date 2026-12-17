@@ -3489,12 +3489,14 @@ def test_schema_ungrib(single_cycle):
 
 @mark.parametrize("val", ["2025-07-31T00:00:00", datetime(2025, 7, 31, tzinfo=UTC)])
 def test_schema_ungrib_cycle(ungrib_prop, val):
-    assert not ungrib_prop("cycle")(val)
+    errors = ungrib_prop("cycle")(val)
+    assert not errors
 
 
 @mark.parametrize("val", [None, 42, "not-a-timestamp", "20250731T000000"])
 def test_schema_ungrib_cycle_bad(ungrib_prop, val):
-    assert ungrib_prop("cycle")(val)
+    errors = ungrib_prop("cycle")(val)
+    assert errors
 
 
 def test_schema_ungrib_rundir(ungrib_prop):
