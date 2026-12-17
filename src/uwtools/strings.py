@@ -290,6 +290,7 @@ class _STR(_ValsMatchKeys):
     stdin_ok: str = _
     stdout: str = _
     step: str = _
+    stop: str = _
     string: str = _
     suite: str = _
     suitedef: str = _
