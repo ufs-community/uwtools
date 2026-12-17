@@ -44,7 +44,9 @@ class Ungrib(DriverTimeInvariant):
         """
         The namelist file.
         """
-        fmttime = lambda key: to_datetime(self.config[key]).strftime("%Y-%m-%d_%H:00:00")
+        fmttime = lambda key: to_datetime(
+            self.config["cycle"] if "cycle" in self.config else self.config[key]
+        ).strftime("%Y-%m-%d_%H:00:00")
         d = {
             "update_values": {
                 "share": {
@@ -110,7 +112,8 @@ class Ungrib(DriverTimeInvariant):
         """
         Returns a description of the file(s) created when this component runs.
         """
-        bounds: list[str] = [self.config[x] for x in ("start", "stop")]
+        keys = ("cycle", "cycle") if "cycle" in self.config else ("start", "stop")
+        bounds: list[str] = [self.config[x] for x in keys]
         start, stop = map(to_datetime, bounds)
         if stop < start:
             msg = "Value 'stop' (%s) precedes 'start' (%s)" % tuple(map(to_iso8601, [stop, start]))
@@ -141,6 +144,8 @@ class Ungrib(DriverTimeInvariant):
 
     @cached_property
     def _step(self) -> timedelta:
+        if "cycle" in self.config:
+            return timedelta(seconds=1)
         td = to_timedelta(self.config["step"])
         if int(td.total_seconds()) <= 0:
             raise UWConfigError("Value for 'step' (%s) must be positive" % td)

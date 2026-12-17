@@ -13,6 +13,19 @@ Here is a prototype UW YAML ``ungrib:`` block, explained in detail below:
 UW YAML for the ``ungrib:`` Block
 ---------------------------------
 
+Specify either ``cycle:`` for a single validtime or all three of ``start:``, ``step:``, and ``stop:`` for a range of validtimes. These options are mutually exclusive: ``cycle:`` cannot be combined with any of ``start:``, ``step:``, or ``stop:``.
+
+For example, to process a single cycle, replace the ``start:``, ``step:``, and ``stop:`` entries in the prototype above with:
+
+.. code-block:: yaml
+
+   cycle: 2025-07-31T00:00:00
+
+cycle:
+^^^^^^
+
+The single validtime to process as an ISO8601 timestamp. This value sets both ``start_date`` and ``end_date`` in ``namelist.wps``. The driver sets ``interval_seconds`` to ``1`` because `Ungrib requires a positive interval <https://github.com/wrf-model/WPS/blob/master/ungrib/src/read_namelist.F>`_, even when the starting and ending times are identical. Required unless ``start:``, ``step:``, and ``stop:`` are specified.
+
 execution:
 ^^^^^^^^^^
 
@@ -31,17 +44,17 @@ The path to the run directory.
 start:
 ^^^^^^
 
-The validtime of the initial element of ``gribfiles`` as an ISO8601 timestamp.
+The validtime of the initial element of ``gribfiles`` as an ISO8601 timestamp. Required unless ``cycle:`` is specified.
 
 step:
 ^^^^^
 
-The interval between successive elements of ``gribfiles`` as integer hours or as a string of the form ``hours[:minutes[:seconds]]``, where the ``hours``, ``minutes``, and ``seconds`` components are (possibly zero-padded) integers.
+The positive interval between successive elements of ``gribfiles`` as integer hours or as a string of the form ``hours[:minutes[:seconds]]``, where the ``hours``, ``minutes``, and ``seconds`` components are (possibly zero-padded) integers. Required unless ``cycle:`` is specified.
 
 stop:
 ^^^^^
 
-The validtime of the final element of ``gribfiles`` as an ISO8601 timestamp.
+The validtime of the final element of ``gribfiles`` as an ISO8601 timestamp. Required unless ``cycle:`` is specified.
 
 vtable:
 ^^^^^^^

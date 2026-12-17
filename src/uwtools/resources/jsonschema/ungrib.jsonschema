@@ -2,7 +2,48 @@
   "properties": {
     "ungrib": {
       "additionalProperties": false,
+      "oneOf": [
+        {
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "start"
+                ]
+              },
+              {
+                "required": [
+                  "step"
+                ]
+              },
+              {
+                "required": [
+                  "stop"
+                ]
+              }
+            ]
+          },
+          "required": [
+            "cycle"
+          ]
+        },
+        {
+          "not": {
+            "required": [
+              "cycle"
+            ]
+          },
+          "required": [
+            "start",
+            "step",
+            "stop"
+          ]
+        }
+      ],
       "properties": {
+        "cycle": {
+          "$ref": "urn:uwtools:iso8601"
+        },
         "execution": {
           "$ref": "urn:uwtools:execution-parallel"
         },
@@ -39,9 +80,6 @@
         "execution",
         "gribfiles",
         "rundir",
-        "start",
-        "step",
-        "stop",
         "vtable"
       ],
       "type": "object"

@@ -68,21 +68,37 @@ def test_Ungrib_gribfiles(driverobj):
     assert all(link.is_symlink() for link in links)
 
 
-def test_Ungrib_namelist_file(driverobj):
+@mark.parametrize("single_cycle", [False, True])
+def test_Ungrib_namelist_file(config, single_cycle):
+    if single_cycle:
+        config["ungrib"]["cycle"] = config["ungrib"].pop("start")
+        for key in ("step", "stop"):
+            del config["ungrib"][key]
+    driverobj = Ungrib(config=config, batch=True)
     dst = driverobj.rundir / "namelist.wps"
     assert not dst.is_file()
     driverobj.namelist_file()
     assert dst.is_file()
     nml = f90nml.read(dst)
     assert isinstance(nml, f90nml.Namelist)
-    assert nml["share"]["interval_seconds"] == 21600
-    assert nml["share"]["end_date"] == "2025-07-31_12:00:00"
+    assert nml["share"]["interval_seconds"] == (1 if single_cycle else 21600)
+    assert nml["share"]["start_date"] == "2025-07-31_00:00:00"
+    assert nml["share"]["end_date"] == (
+        "2025-07-31_00:00:00" if single_cycle else "2025-07-31_12:00:00"
+    )
 
 
-def test_Ungrib_output(driverobj):
-    assert driverobj.output["paths"] == [
-        driverobj.rundir / f"FILE:{x}" for x in ("2025-07-31_00", "2025-07-31_06", "2025-07-31_12")
-    ]
+@mark.parametrize("single_cycle", [False, True])
+def test_Ungrib_output(config, single_cycle):
+    if single_cycle:
+        config["ungrib"]["cycle"] = config["ungrib"].pop("start")
+        for key in ("step", "stop"):
+            del config["ungrib"][key]
+    driverobj = Ungrib(config=config, batch=True)
+    times = (
+        ("2025-07-31_00",) if single_cycle else ("2025-07-31_00", "2025-07-31_06", "2025-07-31_12")
+    )
+    assert driverobj.output["paths"] == [driverobj.rundir / f"FILE:{x}" for x in times]
 
 
 def test_Ungrib_output_stop_precedes_start(driverobj):
@@ -146,6 +162,14 @@ def test_Ungrib__step_bad(driverobj, val):
     with raises(UWConfigError) as e:
         _ = driverobj._step
     assert re.match(r"Value for 'step' .* must be positive", str(e.value))
+
+
+def test_Ungrib__step_cycle(config):
+    config["ungrib"]["cycle"] = config["ungrib"].pop("start")
+    for key in ("step", "stop"):
+        del config["ungrib"][key]
+    driverobj = Ungrib(config=config, batch=True)
+    assert driverobj._step == timedelta(seconds=1)
 
 
 def test__ext():
