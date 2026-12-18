@@ -2,8 +2,8 @@
 
 packages=(
   "freezegun=1.5.*" # runtime
-  "jupyterlab=4.6.*"
+  "jupyterlab=4.7.*"
   "testbook=0.4.*"
-  "tree=2.2.*" # runtime
+  "tree=2.3.*" # runtime
 )
 conda install -q -y --repodata-fn repodata.json ${packages[@]}
