@@ -3454,7 +3454,8 @@ def test_schema_shave_rundir(shave_prop):
 # ungrib
 
 
-def test_schema_ungrib():
+@mark.parametrize("single_cycle", [False, True])
+def test_schema_ungrib(single_cycle):
     config = {
         "execution": {"executable": "/some/ungrib.exe"},
         "gribfiles": ["/some/gfs.t12z.pgrb2.0p25.f000"],
@@ -3464,6 +3465,10 @@ def test_schema_ungrib():
         "stop": "2025-07-31T12:00:00",
         "vtable": "/some/Vtable.GFS",
     }
+    if single_cycle:
+        config["cycle"] = config.pop("start")
+        for key in ("step", "stop"):
+            del config[key]
     errors = schema_validator("ungrib", "properties", "ungrib")
     # Basic correctness:
     assert not errors(config)
@@ -3472,6 +3477,8 @@ def test_schema_ungrib():
         assert f"'{key}' is a required property" in errors(with_del(config, key))
     # Additional top-level keys are not allowed:
     assert "Additional properties are not allowed" in errors({**config, "foo": "bar"})
+    if single_cycle:
+        return
     # An int can be specified for 'step':
     assert not errors(with_set(config, 6, "step"))
     # A timedelta can be specified for 'step':
@@ -3480,11 +3487,57 @@ def test_schema_ungrib():
     assert "0 is less than the minimum of 1" in errors(with_set(config, 0, "step"))
 
 
+@mark.parametrize("val", ["2025-07-31T00:00:00", datetime(2025, 7, 31, tzinfo=UTC)])
+def test_schema_ungrib_cycle(ungrib_prop, val):
+    errors = ungrib_prop("cycle")(val)
+    assert not errors
+
+
+@mark.parametrize("val", [None, 42, "not-a-timestamp", "20250731T000000"])
+def test_schema_ungrib_cycle_bad(ungrib_prop, val):
+    errors = ungrib_prop("cycle")(val)
+    assert errors
+
+
 def test_schema_ungrib_rundir(ungrib_prop):
     errors = ungrib_prop("rundir")
     # Must be a string:
     assert not errors("/some/path")
     assert "42 is not of type 'string'\n" in errors(42)
+
+
+@mark.parametrize("cycle", [False, True])
+@mark.parametrize(
+    "keys",
+    [
+        (),
+        ("start",),
+        ("start", "step"),
+        ("start", "step", "stop"),
+        ("start", "stop"),
+        ("step",),
+        ("step", "stop"),
+        ("stop",),
+    ],
+)
+def test_schema_ungrib_times(cycle, keys):
+    times = {
+        "start": "2025-07-31T00:00:00",
+        "step": 6,
+        "stop": "2025-07-31T12:00:00",
+    }
+    config = {
+        "execution": {"executable": "/some/ungrib.exe"},
+        "gribfiles": ["/some/gfs.t12z.pgrb2.0p25.f000"],
+        "rundir": "/run",
+        "vtable": "/some/Vtable.GFS",
+        **{key: times[key] for key in keys},
+    }
+    if cycle:
+        config["cycle"] = "2025-07-31T00:00:00"
+    errors = schema_validator("ungrib", "properties", "ungrib")
+    valid = (cycle and not keys) or (not cycle and len(keys) == 3)
+    assert bool(errors(config)) is not valid
 
 
 # upp

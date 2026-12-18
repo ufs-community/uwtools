@@ -122,6 +122,7 @@ class _ROCOTO(_ValsMatchKeys):
     spec: str = _
     stderr: str = _
     stdout: str = _
+    stop: str = _
     streq: str = _
     strneq: str = _
     tag: str = _
@@ -289,6 +290,7 @@ class _STR(_ValsMatchKeys):
     stdin_ok: str = _
     stdout: str = _
     step: str = _
+    stop: str = _
     string: str = _
     suite: str = _
     suitedef: str = _
