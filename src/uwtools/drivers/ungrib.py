@@ -149,8 +149,10 @@ class Ungrib(DriverTimeInvariant):
         if STR.cycle in self.config:
             return timedelta(hours=1)
         td = to_timedelta(self.config[STR.step])
-        if int(td.total_seconds()) <= 0:
+        if td <= timedelta(0):
             raise UWConfigError("Value for 'step' (%s) must be positive" % td)
+        if td.microseconds:
+            raise UWConfigError("Value for 'step' (%s) must be a whole number of seconds" % td)
         return td
 
 

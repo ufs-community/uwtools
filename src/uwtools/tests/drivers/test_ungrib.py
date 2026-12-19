@@ -172,7 +172,7 @@ def test_Ungrib__step(driverobj, val):
     assert int(driverobj._step.total_seconds()) == 21600
 
 
-@mark.parametrize("val", [-6, 0, timedelta(hours=-1)])
+@mark.parametrize("val", [-6, 0, timedelta(hours=-1), timedelta(microseconds=-1)])
 def test_Ungrib__step__bad(driverobj, val):
     driverobj._config["step"] = val
     with raises(UWConfigError) as e:
@@ -186,6 +186,22 @@ def test_Ungrib__step__cycle(config):
         del config["ungrib"][key]
     driverobj = Ungrib(config=config, batch=True)
     assert driverobj._step == timedelta(hours=1)
+
+
+@mark.parametrize(
+    "val",
+    [
+        timedelta(hours=1, microseconds=1),
+        timedelta(microseconds=1),
+        timedelta(seconds=0.5),
+        timedelta(seconds=1.5),
+    ],
+)
+def test_Ungrib__step__fractional_seconds(driverobj, val):
+    driverobj._config["step"] = val
+    with raises(UWConfigError) as e:
+        _ = driverobj._step
+    assert str(e.value) == "Value for 'step' (%s) must be a whole number of seconds" % val
 
 
 def test__ext():
