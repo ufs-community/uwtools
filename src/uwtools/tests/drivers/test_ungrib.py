@@ -114,7 +114,10 @@ def test_Ungrib_output__stop_precedes_start(driverobj):
     ("step", "hms"),
     [
         ("00:00:01", "12:00:00"),
+        ("00:00:90", "12:00:00"),
         ("00:01", "12:00"),
+        ("00:120", "12"),
+        ("00:90", "12:00"),
         ("01:01", "12:00"),
         ("01:01:01", "12:00:00"),
         ("1", "12"),
@@ -166,10 +169,23 @@ def test_Ungrib__gribfile(driverobj):
     assert dst.is_symlink()
 
 
-@mark.parametrize("val", ["06:00:00", "06:00", "06", "6", 6, timedelta(hours=6)])
-def test_Ungrib__step(driverobj, val):
+@mark.parametrize(
+    ("val", "seconds"),
+    [
+        ("00:00:90", 90),
+        ("00:120", 7200),
+        ("00:90", 5400),
+        ("06", 21600),
+        ("06:00", 21600),
+        ("06:00:00", 21600),
+        ("6", 21600),
+        (6, 21600),
+        (timedelta(hours=6), 21600),
+    ],
+)
+def test_Ungrib__step(driverobj, seconds, val):
     driverobj._config["step"] = val
-    assert int(driverobj._step.total_seconds()) == 21600
+    assert driverobj._step == timedelta(seconds=seconds)
 
 
 @mark.parametrize("val", [-6, 0, timedelta(hours=-1), timedelta(microseconds=-1)])
