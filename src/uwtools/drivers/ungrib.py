@@ -121,7 +121,7 @@ class Ungrib(DriverTimeInvariant):
         current = start
         paths = []
         s = int(self._step.total_seconds())
-        fmt = "%Y-%m-%d_%H" + (":%M:%S" if s % 60 != 0 else "%M" if s % 3600 != 0 else "")
+        fmt = "%Y-%m-%d_%H" + (":%M:%S" if s % 60 != 0 else ":%M" if s % 3600 != 0 else "")
         while current <= stop:
             fn = "%s:%s" % (self.PREFIX, current.strftime(fmt))
             paths.append(self.rundir / fn)

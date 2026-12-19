@@ -101,7 +101,7 @@ def test_Ungrib_output(config, single_cycle):
     assert driverobj.output["paths"] == [driverobj.rundir / f"FILE:{x}" for x in times]
 
 
-def test_Ungrib_output_stop_precedes_start(driverobj):
+def test_Ungrib_output__stop_precedes_start(driverobj):
     start = "2025-07-31T12:00:00"
     stop = "2025-07-31T00:00:00"
     driverobj._config.update(start=start, step=1, stop=stop)
@@ -110,10 +110,26 @@ def test_Ungrib_output_stop_precedes_start(driverobj):
     assert str(e.value) == f"Value 'stop' ({stop}) precedes 'start' ({start})"
 
 
-def test_Ungrib_output_step_is_one(driverobj):
+@mark.parametrize(
+    ("step", "hms"),
+    [
+        ("00:00:01", "12:00:00"),
+        ("00:01", "12:00"),
+        ("01:01", "12:00"),
+        ("01:01:01", "12:00:00"),
+        ("1", "12"),
+        (1, "12"),
+        (timedelta(hours=1), "12"),
+        (timedelta(hours=1, minutes=1), "12:00"),
+        (timedelta(hours=1, minutes=1, seconds=1), "12:00:00"),
+        (timedelta(minutes=1), "12:00"),
+        (timedelta(seconds=1), "12:00:00"),
+    ],
+)
+def test_Ungrib_output__variable_step_resolution(driverobj, hms, step):
     ts = "2025-07-31T12:00:00"
-    driverobj._config.update(start=ts, step=1, stop=ts)
-    assert driverobj.output["paths"] == [driverobj.rundir / "FILE:2025-07-31_12"]
+    driverobj._config.update(start=ts, step=step, stop=ts)
+    assert driverobj.output["paths"] == [driverobj.rundir / f"FILE:2025-07-31_{hms}"]
 
 
 def test_Ungrib_provisioned_rundir(driverobj, ready_task):
@@ -157,14 +173,14 @@ def test_Ungrib__step(driverobj, val):
 
 
 @mark.parametrize("val", [-6, 0, timedelta(hours=-1)])
-def test_Ungrib__step_bad(driverobj, val):
+def test_Ungrib__step__bad(driverobj, val):
     driverobj._config["step"] = val
     with raises(UWConfigError) as e:
         _ = driverobj._step
     assert re.match(r"Value for 'step' .* must be positive", str(e.value))
 
 
-def test_Ungrib__step_cycle(config):
+def test_Ungrib__step__cycle(config):
     config["ungrib"]["cycle"] = config["ungrib"].pop("start")
     for key in ("step", "stop"):
         del config["ungrib"][key]
