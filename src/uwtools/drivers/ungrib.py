@@ -145,7 +145,7 @@ class Ungrib(DriverTimeInvariant):
     @cached_property
     def _step(self) -> timedelta:
         if STR.cycle in self.config:
-            return timedelta(seconds=1)
+            return timedelta(hours=1)
         td = to_timedelta(self.config[STR.step])
         if int(td.total_seconds()) <= 0:
             raise UWConfigError("Value for 'step' (%s) must be positive" % td)
