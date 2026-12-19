@@ -81,7 +81,7 @@ def test_Ungrib_namelist_file(config, single_cycle):
     assert dst.is_file()
     nml = f90nml.read(dst)
     assert isinstance(nml, f90nml.Namelist)
-    assert nml["share"]["interval_seconds"] == (1 if single_cycle else 21600)
+    assert nml["share"]["interval_seconds"] == (3600 if single_cycle else 21600)
     assert nml["share"]["start_date"] == "2025-07-31_00:00:00"
     assert nml["share"]["end_date"] == (
         "2025-07-31_00:00:00" if single_cycle else "2025-07-31_12:00:00"
@@ -169,7 +169,7 @@ def test_Ungrib__step_cycle(config):
     for key in ("step", "stop"):
         del config["ungrib"][key]
     driverobj = Ungrib(config=config, batch=True)
-    assert driverobj._step == timedelta(seconds=1)
+    assert driverobj._step == timedelta(hours=1)
 
 
 def test__ext():
