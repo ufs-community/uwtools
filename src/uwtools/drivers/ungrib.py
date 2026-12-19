@@ -120,10 +120,12 @@ class Ungrib(DriverTimeInvariant):
             raise UWConfigError(msg)
         current = start
         paths = []
+        s = int(self._step.total_seconds())
+        fmt = "%Y-%m-%d_%H" + (":%M:%S" if s % 60 != 0 else "%M" if s % 3600 != 0 else "")
         while current <= stop:
-            fn = "%s:%s" % (self.PREFIX, current.strftime("%Y-%m-%d_%H"))
+            fn = "%s:%s" % (self.PREFIX, current.strftime(fmt))
             paths.append(self.rundir / fn)
-            current += timedelta(seconds=int(self._step.total_seconds()))
+            current += timedelta(seconds=s)
         return {"paths": paths}
 
     # Private helper methods
