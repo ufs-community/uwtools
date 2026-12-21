@@ -120,10 +120,12 @@ class Ungrib(DriverTimeInvariant):
             raise UWConfigError(msg)
         current = start
         paths = []
+        s = int(self._step.total_seconds())
+        fmt = "%Y-%m-%d_%H" + (":%M:%S" if s % 60 != 0 else ":%M" if s % 3600 != 0 else "")
         while current <= stop:
-            fn = "%s:%s" % (self.PREFIX, current.strftime("%Y-%m-%d_%H"))
+            fn = "%s:%s" % (self.PREFIX, current.strftime(fmt))
             paths.append(self.rundir / fn)
-            current += timedelta(seconds=int(self._step.total_seconds()))
+            current += timedelta(seconds=s)
         return {"paths": paths}
 
     # Private helper methods
@@ -145,10 +147,12 @@ class Ungrib(DriverTimeInvariant):
     @cached_property
     def _step(self) -> timedelta:
         if STR.cycle in self.config:
-            return timedelta(seconds=1)
+            return timedelta(hours=1)
         td = to_timedelta(self.config[STR.step])
-        if int(td.total_seconds()) <= 0:
+        if td <= timedelta(0):
             raise UWConfigError("Value for 'step' (%s) must be positive" % td)
+        if td.microseconds:
+            raise UWConfigError("Value for 'step' (%s) must be a whole number of seconds" % td)
         return td
 
 

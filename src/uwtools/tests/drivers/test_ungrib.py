@@ -81,7 +81,7 @@ def test_Ungrib_namelist_file(config, single_cycle):
     assert dst.is_file()
     nml = f90nml.read(dst)
     assert isinstance(nml, f90nml.Namelist)
-    assert nml["share"]["interval_seconds"] == (1 if single_cycle else 21600)
+    assert nml["share"]["interval_seconds"] == (3600 if single_cycle else 21600)
     assert nml["share"]["start_date"] == "2025-07-31_00:00:00"
     assert nml["share"]["end_date"] == (
         "2025-07-31_00:00:00" if single_cycle else "2025-07-31_12:00:00"
@@ -101,7 +101,7 @@ def test_Ungrib_output(config, single_cycle):
     assert driverobj.output["paths"] == [driverobj.rundir / f"FILE:{x}" for x in times]
 
 
-def test_Ungrib_output_stop_precedes_start(driverobj):
+def test_Ungrib_output__stop_precedes_start(driverobj):
     start = "2025-07-31T12:00:00"
     stop = "2025-07-31T00:00:00"
     driverobj._config.update(start=start, step=1, stop=stop)
@@ -110,10 +110,29 @@ def test_Ungrib_output_stop_precedes_start(driverobj):
     assert str(e.value) == f"Value 'stop' ({stop}) precedes 'start' ({start})"
 
 
-def test_Ungrib_output_step_is_one(driverobj):
+@mark.parametrize(
+    ("step", "hms"),
+    [
+        ("00:00:01", "12:00:00"),
+        ("00:00:90", "12:00:00"),
+        ("00:01", "12:00"),
+        ("00:120", "12"),
+        ("00:90", "12:00"),
+        ("01:01", "12:00"),
+        ("01:01:01", "12:00:00"),
+        ("1", "12"),
+        (1, "12"),
+        (timedelta(hours=1), "12"),
+        (timedelta(hours=1, minutes=1), "12:00"),
+        (timedelta(hours=1, minutes=1, seconds=1), "12:00:00"),
+        (timedelta(minutes=1), "12:00"),
+        (timedelta(seconds=1), "12:00:00"),
+    ],
+)
+def test_Ungrib_output__variable_step_resolution(driverobj, hms, step):
     ts = "2025-07-31T12:00:00"
-    driverobj._config.update(start=ts, step=1, stop=ts)
-    assert driverobj.output["paths"] == [driverobj.rundir / "FILE:2025-07-31_12"]
+    driverobj._config.update(start=ts, step=step, stop=ts)
+    assert driverobj.output["paths"] == [driverobj.rundir / f"FILE:2025-07-31_{hms}"]
 
 
 def test_Ungrib_provisioned_rundir(driverobj, ready_task):
@@ -150,26 +169,55 @@ def test_Ungrib__gribfile(driverobj):
     assert dst.is_symlink()
 
 
-@mark.parametrize("val", ["06:00:00", "06:00", "06", "6", 6, timedelta(hours=6)])
-def test_Ungrib__step(driverobj, val):
+@mark.parametrize(
+    ("val", "seconds"),
+    [
+        ("00:00:90", 90),
+        ("00:120", 7200),
+        ("00:90", 5400),
+        ("06", 21600),
+        ("06:00", 21600),
+        ("06:00:00", 21600),
+        ("6", 21600),
+        (6, 21600),
+        (timedelta(hours=6), 21600),
+    ],
+)
+def test_Ungrib__step(driverobj, seconds, val):
     driverobj._config["step"] = val
-    assert int(driverobj._step.total_seconds()) == 21600
+    assert driverobj._step == timedelta(seconds=seconds)
 
 
-@mark.parametrize("val", [-6, 0, timedelta(hours=-1)])
-def test_Ungrib__step_bad(driverobj, val):
+@mark.parametrize("val", [-6, 0, timedelta(hours=-1), timedelta(microseconds=-1)])
+def test_Ungrib__step__bad(driverobj, val):
     driverobj._config["step"] = val
     with raises(UWConfigError) as e:
         _ = driverobj._step
     assert re.match(r"Value for 'step' .* must be positive", str(e.value))
 
 
-def test_Ungrib__step_cycle(config):
+def test_Ungrib__step__cycle(config):
     config["ungrib"]["cycle"] = config["ungrib"].pop("start")
     for key in ("step", "stop"):
         del config["ungrib"][key]
     driverobj = Ungrib(config=config, batch=True)
-    assert driverobj._step == timedelta(seconds=1)
+    assert driverobj._step == timedelta(hours=1)
+
+
+@mark.parametrize(
+    "val",
+    [
+        timedelta(hours=1, microseconds=1),
+        timedelta(microseconds=1),
+        timedelta(seconds=0.5),
+        timedelta(seconds=1.5),
+    ],
+)
+def test_Ungrib__step__fractional_seconds(driverobj, val):
+    driverobj._config["step"] = val
+    with raises(UWConfigError) as e:
+        _ = driverobj._step
+    assert str(e.value) == "Value for 'step' (%s) must be a whole number of seconds" % val
 
 
 def test__ext():

@@ -24,7 +24,7 @@ For example, to process a single cycle, replace the ``start:``, ``step:``, and `
 cycle:
 ^^^^^^
 
-The single validtime to process as an ISO8601 timestamp. This value sets both ``start_date`` and ``end_date`` in ``namelist.wps``. The driver sets ``interval_seconds`` to ``1`` because `Ungrib requires a positive interval <https://github.com/wrf-model/WPS/blob/master/ungrib/src/read_namelist.F>`_, even when the starting and ending times are identical. Required unless ``start:``, ``step:``, and ``stop:`` are specified.
+The single validtime to process as an ISO8601 timestamp. This value sets both ``start_date`` and ``end_date`` in ``namelist.wps``. The driver sets ``interval_seconds`` to ``3600`` because `Ungrib requires a positive interval <https://github.com/wrf-model/WPS/blob/master/ungrib/src/read_namelist.F>`_, even when the starting and ending times are identical. This whole-hour interval produces output filenames of the form ``FILE:YYYY-MM-DD_HH``. Required unless ``start:``, ``step:``, and ``stop:`` are specified.
 
 execution:
 ^^^^^^^^^^
@@ -50,6 +50,8 @@ step:
 ^^^^^
 
 The positive interval between successive elements of ``gribfiles`` as integer hours or as a string of the form ``hours[:minutes[:seconds]]``, where the ``hours``, ``minutes``, and ``seconds`` components are (possibly zero-padded) integers. Required unless ``cycle:`` is specified.
+
+The interval must be a whole number of seconds. Output filename precision follows the total interval: whole-hour intervals produce ``FILE:YYYY-MM-DD_HH``, whole-minute intervals that are not whole hours produce ``FILE:YYYY-MM-DD_HH:MM``, and all other intervals produce ``FILE:YYYY-MM-DD_HH:MM:SS``.
 
 stop:
 ^^^^^
