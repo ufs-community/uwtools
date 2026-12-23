@@ -70,6 +70,7 @@ class _ROCOTO(_ValsMatchKeys):
     DEAD: str = _
     DYING: str = _
     ERROR: str = _
+    FAILED: str = _
     QUEUED: str = _
     RUNNING: str = _
     STALLED: str = _

@@ -300,6 +300,7 @@ class _RocotoIterator:
                 ROCOTO.COMPLETE,
                 ROCOTO.DEAD,
                 ROCOTO.ERROR,
+                ROCOTO.FAILED,
                 ROCOTO.STUCK,
                 ROCOTO.SUCCEEDED,
             ],
